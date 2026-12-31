@@ -38,5 +38,7 @@ The data is not part of this repository. The demo downloads the first two files 
 (https://github.com/jaredleekatzman/DeepSurv):
 - SUPPORT: the Study to Understand Prognoses Preferences Outcomes and Risks of Treatment. W. A. Knaus et al., Annals of Internal Medicine 122, 1995.
 - METABRIC: the Molecular Taxonomy of Breast Cancer International Consortium. C. Curtis et al., Nature 486, 2012.
+- GBSG: the German Breast Cancer Study Group, M. Schumacher et al., Journal of Clinical Oncology 12, 1994; and the Rotterdam tumour bank,
+  J. A. Foekens et al., Cancer Research 60, 2000. Also from the repository of DeepSurv.
 - FLCHAIN, from the R package survival by way of Rdatasets (https://github.com/vincentarelbundock/Rdatasets): A. Dispenzieri et al., Mayo Clinic Proceedings 87, 2012.
 Those who made the studies do not endorse this demo.

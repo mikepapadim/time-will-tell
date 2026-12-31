@@ -20,6 +20,10 @@ Some zeros stand for missing values, such as a blood pressure of 0. They stay as
 **METABRIC.** The names are those of the DeepSurv paper: MKI67, EGFR, PGR, ERBB2, hormone therapy, radiotherapy, chemotherapy, ER positive, age. We did
 not check them against the original data.
 
+**GBSG.** From the repository of DeepSurv too (0.1 MB). We matched it with `gbsg` and `rotterdam` in the R package `survival`: 2,186 of the 2,232 people
+could be matched by age, lymph nodes and both receptors, and for all of them the hormone therapy, the menopause and the size of the tumour agree. The 686
+people of the German study are those with an event if the cancer came back or they died; the 1,546 from Rotterdam agree with that in 93 % of the cases.
+
 **FLCHAIN.** A [study of the free light chains in the blood](https://vincentarelbundock.github.io/Rdatasets/doc/survival/flchain.html) of people over 50
 in Olmsted County, Minnesota, from the R package `survival`, by way of Rdatasets (0.3 MB, a fixed commit). This file has names. As in pycox, only the
 6,524 people whose creatinine was measured take part. Unlike in pycox, the networks do not see the year of the sample, nor the FLC group, which follows

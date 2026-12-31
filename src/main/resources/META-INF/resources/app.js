@@ -77,9 +77,9 @@ function sheet(canvas) {
 const days = () => people.unit === 'days';
 const soon = () => people.name === 'SUPPORT'; // most of them died early
 const curveMarks = () => soon() ? [[365, '1 year'], [730, '2'], [1096, '3'], [1461, '4'], [1826, '5 years']] : marks();
-const marks = () => MARKS[soon() ? 'soon' : people.unit];
+const marks = () => MARKS[soon() ? 'soon' : people.name === 'GBSG' ? 'few' : people.unit];
 const YEARS = [[1, '1 year'], [2, '2'], [3, '3'], [5, '5 years'], [8, '8'], [10, '10'], [12, '12'], [14, '14 years']];
-const MARKS = { days: YEARS.filter(([y]) => ![2, 3].includes(y)).map(([y, name]) => [y * 365.25, name]), soon: [[3, '3 days'], [7, 'a week'], [30, 'a month'], [180, '6 months'], [365, 'a year'], [1826, '5 years']], months: [[12, '1 year'], [36, '3'], [60, '5 years'], [120, '10'], [180, '15'], [240, '20'], [300, '25 years']] };
+const MARKS = { days: YEARS.filter(([y]) => ![2, 3].includes(y)).map(([y, name]) => [y * 365.25, name]), soon: [[3, '3 days'], [7, 'a week'], [30, 'a month'], [180, '6 months'], [365, 'a year'], [1826, '5 years']], few: [[12, '1 year'], [24, '2'], [36, '3'], [48, '4'], [60, '5 years'], [72, '6'], [84, '7']], months: [[12, '1 year'], [60, '5 years'], [120, '10'], [180, '15'], [240, '20'], [300, '25 years']] };
 // most of the very ill die early: their time is drawn on a logarithmic scale
 const LEFT = 26, BOTTOM = 24;
 const across = (t, w) => LEFT + (w - LEFT - 10) * (soon() ? Math.log(Math.max(t, 3) / 3) / Math.log(end / 3) : t / end);
@@ -176,7 +176,7 @@ function drawWrong(g, w, h) {
   }
   g.textAlign = 'center';
   for (const [t, name] of curveMarks()) if (t <= end) g.fillText(name, Math.min(x(t), w - 28), h - 7);
-  const line = values => { g.beginPath(); values.forEach((v, i) => { if (Number.isFinite(v)) g.lineTo(x(same.times[i]), y(v)); }); g.stroke(); };
+  const line = values => { g.beginPath(); values.forEach((v, i) => { if (Number.isFinite(v) && i < values.length - 1) g.lineTo(x(same.times[i]), y(v)); }); g.stroke(); };
   for (const m of methods.map((_, m) => m).filter(m => m !== shown).concat(shown)) {
     if (!turns[m]) continue;
     g.strokeStyle = COLOURS[m];
@@ -247,7 +247,7 @@ function causeWords() {
   $('cause-text').hidden = shows === 'long' || shows === 'from' && !causeScores;
   if (shows === 'from' && causeScores) $('cause-text').textContent = 'One more network, DeepHit with several causes. Of two people it does not know, who dies of it first? Right in '
     + people.causes.map((name, c) => `${(100 * causeScores[c]).toFixed(0)} % for ${name}`).join(', ') + '.';
-  if (shows === 'wrong' && turn) $('cause-text').textContent = `The Brier score. A network that says 80 % is off by 0.2 if it does not happen as it hoped by then, and by 0.8 if it does; this is the mean of the squares, so lower is better. Dashed: somebody who knows nothing of a person and says the same of everybody. Over all times: ${methods[shown].title} ${turn.brier.toFixed(3)}, dashed ${same.brier.toFixed(3)}. With a logarithm, which punishes those who were sure and wrong: ${turn.surprise.toFixed(3)} and ${same.surprise.toFixed(3)}.`;
+  if (shows === 'wrong' && turn) $('cause-text').textContent = `The Brier score. If a network gives somebody 80 % to be ${say().not} by then, it is off by 0.2 if they are, and by 0.8 if not. This is the mean of the squares, so lower is better. Dashed: somebody who knows nothing of a person and says the same of everybody. Over all times: ${methods[shown].title} ${turn.brier.toFixed(3)}, dashed ${same.brier.toFixed(3)}. With a logarithm, which punishes those who were sure and wrong: ${turn.surprise.toFixed(3)} and ${same.surprise.toFixed(3)}.`;
 }
 
 function frame() {
@@ -268,7 +268,7 @@ addEventListener('resize', () => { drawPeople(); drawCurves(); });
 
 // what counts in a study: for the one after an operation, the cancer coming back counts as much as death
 const say = () => people.name === 'GBSG'
-  ? { people: 'women with breast cancer, and how long it stayed away', longest: 'to stay well longest', first: 'whose cancer comes back first, or who dies first', then: 'came back then, or died', mark: 'came back, or died', not: 'well', up: 'expected to stay well longer \u2192', after: 'It came back, or she died, after', until: 'Was well when last seen, after' }
+  ? { people: 'patients with breast cancer, and how long it stayed away', longest: 'to stay well longest', first: 'whose cancer comes back first, or who dies first', then: 'came back then, or died', mark: 'came back, or died', not: 'well', up: 'expected to stay well longer \u2192', after: 'It came back, or they died, after', until: 'Was well when last seen, after' }
   : { people: people.name === 'FLCHAIN' ? 'people over 50, and how long they lived' : 'patients, and how long they lived', longest: 'to live longest', first: 'who dies first', then: 'died then', mark: 'died', not: 'alive', up: 'expected to live longer \u2192', after: 'Died after', until: 'Was alive when last seen, after' };
 const span = () => days() ? t => t < 60 ? `${Math.round(t)} days` : t < 730 ? `${Math.round(t / 30.4)} months` : `${(t / 365.25).toFixed(1)} years` : t => t < 24 ? `${Math.round(t)} months` : `${(t / 12).toFixed(1)} years`;
 
