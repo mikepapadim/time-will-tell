@@ -131,7 +131,7 @@ function drawCurves() {
     g.fillText(100 * s + ' %', left - 6, y(s) + 4);
   }
   g.textAlign = 'center';
-  for (const [t, name] of soon() ? [[365, '1 year'], [730, '2'], [1096, '3'], [1461, '4'], [1826, '5 years']] : marks()) g.fillText(name, x(t), h - 7);
+  for (const [t, name] of soon() ? [[365, '1 year'], [730, '2'], [1096, '3'], [1461, '4'], [1826, '5 years']] : marks()) g.fillText(name, Math.min(x(t), w - 28), h - 7);
   if (picked >= 0 && !changed) {
     const at = x(people.t[picked]), died = people.e[picked];
     g.strokeStyle = died ? '#ff8a6b' : '#6f8fb8';
@@ -267,7 +267,7 @@ async function load(name) {
   goal = null;
   curves = null;
   waiting = false;
-  $('people-title').textContent = `${people.t.length.toLocaleString('en')} ${people.name === 'FLCHAIN' ? 'people over 50 who gave blood for a study' : 'patients'}, and how long they lived`;
+  $('people-title').textContent = `${people.t.length.toLocaleString('en')} ${people.name === 'FLCHAIN' ? 'people over 50' : 'patients'}, and how long they lived`;
   pick(people.test.find(i => people.e[i] && people.t[i] > end * .12 && people.t[i] < end * .3));
   send({ show: shown });
   cards();

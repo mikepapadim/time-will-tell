@@ -34,8 +34,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Data
 ----
-The data is not part of this repository. The demo downloads two files from the repository of DeepSurv by Jared Katzman and others
+The data is not part of this repository. The demo downloads the first two files from the repository of DeepSurv by Jared Katzman and others
 (https://github.com/jaredleekatzman/DeepSurv):
 - SUPPORT: the Study to Understand Prognoses Preferences Outcomes and Risks of Treatment. W. A. Knaus et al., Annals of Internal Medicine 122, 1995.
 - METABRIC: the Molecular Taxonomy of Breast Cancer International Consortium. C. Curtis et al., Nature 486, 2012.
+- FLCHAIN, from the R package survival by way of Rdatasets (https://github.com/vincentarelbundock/Rdatasets): A. Dispenzieri et al., Mayo Clinic Proceedings 87, 2012.
 Those who made the studies do not endorse this demo.

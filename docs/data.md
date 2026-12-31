@@ -1,7 +1,7 @@
 # The data
 
-The demo downloads two files (0.6 MB and 0.1 MB) from the repository of [DeepSurv](https://github.com/jaredleekatzman/DeepSurv), the same that
-pycox uses, into `~/.cache/time-will-tell`, and checks their SHA-256. They are not in this repository, because we found no clear licence for passing them on.
+SUPPORT and METABRIC are two files (0.6 MB and 0.1 MB) from the repository of [DeepSurv](https://github.com/jaredleekatzman/DeepSurv), the same that
+pycox uses. The demo downloads them into `~/.cache/time-will-tell`, and checks their SHA-256. They are not in this repository, because we found no clear licence for passing them on.
 
 The columns in the files have no names, only numbers.
 
@@ -20,4 +20,9 @@ Some zeros stand for missing values, such as a blood pressure of 0. They stay as
 **METABRIC.** The names are those of the DeepSurv paper: MKI67, EGFR, PGR, ERBB2, hormone therapy, radiotherapy, chemotherapy, ER positive, age. We did
 not check them against the original data.
 
-The study recorded race, and the networks see it, as those of pycox do. The page has no control for it.
+**FLCHAIN.** A [study of the free light chains in the blood](https://vincentarelbundock.github.io/Rdatasets/doc/survival/flchain.html) of people over 50
+in Olmsted County, Minnesota, from the R package `survival`, by way of Rdatasets (0.3 MB, a fixed commit). This file has names. As in pycox, only the
+6,524 people whose creatinine was measured take part. Unlike in pycox, the networks do not see the year of the sample, nor the FLC group, which follows
+from kappa and lambda.
+
+SUPPORT recorded race, and the networks see it, as those of pycox do. The page has no control for it.

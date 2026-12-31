@@ -11,4 +11,4 @@ python train.py ~/.cache/time-will-tell support 10 COX_PH COX_CC COX_TIME LOGIST
 
 `values.py` computes losses and gradients in 64 bits: in 32 bits, pycox itself loses digits where little chance is left.
 
-How often the networks look at everybody (10 times for SUPPORT, 20 for METABRIC) was chosen with pycox on the validation people, before anybody looked at the test.
+How often the networks look at everybody (10 times for SUPPORT, 20 for METABRIC and FLCHAIN) was chosen with pycox on the validation people, before anybody looked at the test.

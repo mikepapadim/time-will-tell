@@ -20,7 +20,7 @@ With [JBang](https://www.jbang.dev), without cloning anything:
 jbang tell@mikepapadim
 ```
 
-Then open http://localhost:8108. You need Linux x86-64, an NVIDIA GPU with its driver, and the CUDA toolkit. TornadoVM comes from Maven Central; there is no SDK to install. The first start downloads the data of two studies, 0.7 MB.
+Then open http://localhost:8108. You need Linux x86-64, an NVIDIA GPU with its driver, and the CUDA toolkit. TornadoVM comes from Maven Central; there is no SDK to install. The first start downloads the data of a study, 0.6 MB; the two others come when you choose them.
 
 **Mac:** the Metal driver for Apple silicon is included, but nobody has run this demo on a Mac yet. [MAC_TESTING.md](MAC_TESTING.md) lists what is left to test.
 
@@ -40,7 +40,7 @@ In a clone, with JDK 25 or newer, `./run.sh` builds the demo and records an [AOT
 1. **Watch the dots.** Left to right is how long somebody lived, bottom to top is how long the chosen network expects. At first it has no idea.
 2. **Choose another method** below. All nine see the same people and have the same small network. Only the question is different.
 3. **Click a dot**, then move the sliders.
-4. **Choose Breast cancer**, a study with 1,904 patients and up to 30 years.
+4. **Choose A blood test:** 6,524 people over 50, and up to 14 years. Age says a lot there, so the networks are right about 80 % of pairs, and the dots sort themselves well. **Breast cancer** has 1,904 patients and up to 30 years.
 5. **Show the code.** Each method is a few lines.
 
 ## Why not just predict a number?
@@ -51,19 +51,19 @@ Because of the blue dots. They were alive when the study last saw them, and nobo
 
 Of two patients whom a network has not seen, how often does it know who dies first? Guessing gives 50 %. Here is the same for pycox, on the same patients:
 
-| | SUPPORT: pycox | Java | METABRIC: pycox | Java |
-|---|---:|---:|---:|---:|
-| Cox (`CoxPH`) | 61.3 % | 61.4 % | 63.8 % | 63.8 % |
-| Cox, case and control (`CoxCC`) | 61.1 % | 61.2 % | 63.8 % | 63.7 % |
-| Cox with time (`CoxTime`) | 61.7 % | 61.7 % | 66.2 % | 66.1 % |
-| Logistic hazard (`LogisticHazard`) | 62.8 % | 62.7 % | 65.5 % | 65.2 % |
-| Constant pieces (`PCHazard`) | 62.9 % | 62.8 % | 65.5 % | 65.0 % |
-| Chances (`PMF`) | 62.9 % | 62.8 % | 65.6 % | 65.3 % |
-| Many regressions (`MTLR`) | 62.1 % | 62.1 % | 65.3 % | 65.4 % |
-| DeepHit (`DeepHitSingle`) | 63.4 % | 63.6 % | 66.6 % | 66.5 % |
-| Yes or no (`BCESurv`) | 62.5 % | 62.4 % | 65.2 % | 65.5 % |
+| | SUPPORT: pycox | Java | METABRIC: pycox | Java | FLCHAIN: pycox | Java |
+|---|---:|---:|---:|---:|---:|---:|
+| Cox (`CoxPH`) | 61.3 % | 61.4 % | 63.8 % | 63.8 % | 80.5 % | 80.5 % |
+| Cox, case and control (`CoxCC`) | 61.1 % | 61.2 % | 63.8 % | 63.7 % | 80.4 % | 80.5 % |
+| Cox with time (`CoxTime`) | 61.7 % | 61.7 % | 66.2 % | 66.1 % | 80.4 % | 80.4 % |
+| Logistic hazard (`LogisticHazard`) | 62.8 % | 62.7 % | 65.5 % | 65.2 % | 80.1 % | 80.1 % |
+| Constant pieces (`PCHazard`) | 62.9 % | 62.8 % | 65.5 % | 65.0 % | 79.7 % | 79.7 % |
+| Chances (`PMF`) | 62.9 % | 62.8 % | 65.6 % | 65.3 % | 80.0 % | 80.0 % |
+| Many regressions (`MTLR`) | 62.1 % | 62.1 % | 65.3 % | 65.4 % | 79.4 % | 79.6 % |
+| DeepHit (`DeepHitSingle`) | 63.4 % | 63.6 % | 66.6 % | 66.5 % | 80.3 % | 80.3 % |
+| Yes or no (`BCESurv`) | 62.5 % | 62.4 % | 65.2 % | 65.5 % | 79.7 % | 79.8 % |
 
-This is the time-dependent concordance, the mean of 25 trainings: five splits of the patients, and five networks for each. No method is more than 0.5 points away from pycox. The networks learn 10 times from everybody for SUPPORT and 20 times for METABRIC; nobody tuned them. SUPPORT was trained on the GPU here, METABRIC with jitNN on the CPU. With only five trainings, the means of the two libraries were up to 1.2 points apart, which is chance.
+This is the time-dependent concordance, the mean of 25 trainings: five splits of the patients, and five networks for each. No method is more than 0.5 points away from pycox. The networks learn 10 times from everybody for SUPPORT, and 20 times for the other two; nobody tuned them. SUPPORT and FLCHAIN were trained on the GPU here, METABRIC with jitNN on the CPU. With only five trainings, the means of the two libraries were up to 1.2 points apart, which is chance.
 
 **Is it faster than pycox? That is not the point.** Networks this small train in a fraction of a second on a CPU too. The page needs some seconds because it scores all nine again after every four steps.
 
@@ -83,4 +83,4 @@ Not here, but in pycox: several causes of death (`DeepHit`), the scores for admi
 
 ## License and data
 
-The code is under the [Apache License 2.0](LICENSE). pycox is under the BSD 2-Clause License, see [NOTICE](NOTICE). The data comes from the repository of [DeepSurv](https://github.com/jaredleekatzman/DeepSurv) and is not part of this one: [what is in it](docs/data.md).
+The code is under the [Apache License 2.0](LICENSE). pycox is under the BSD 2-Clause License, see [NOTICE](NOTICE). The data comes from the repositories of [DeepSurv](https://github.com/jaredleekatzman/DeepSurv) and [Rdatasets](https://github.com/vincentarelbundock/Rdatasets), and is not part of this one: [what is in it](docs/data.md).
