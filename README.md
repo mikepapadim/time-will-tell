@@ -4,9 +4,11 @@ Nine neural networks learn from 8,873 patients who lives how long, and you watch
 
 It is all Java, in one process. The networks are trained by [jitNN](https://github.com/beestream-ai/jitNN), [TornadoVM](https://github.com/beehive-lab/TornadoVM) compiles the kernels for the GPU while the program runs, and a [Quarkus](https://quarkus.io) server puts it on a page. The methods are those of [pycox](https://github.com/havakv/pycox) by Håvard Kvamme, written anew in Java and compared with it.
 
-![Dots sort themselves while nine networks learn; then sliders bend the curves of one patient](media/time-will-tell.gif)
+![Patients appear over time as glowing dots, sort themselves while nine networks learn, and the curves of one patient bend with the age](media/film.gif)
 
-[The same as a video](media/time-will-tell.mp4)
+[The film](media/film.mp4) (36 seconds, no sound) is drawn from the data of a real session, not at live speed. [The page itself](media/time-will-tell.mp4), at real speed:
+
+![The page: dots sort themselves while nine networks learn; then sliders bend the curves of one patient](media/time-will-tell.gif)
 
 **Not medical advice.** These are old studies and small networks that are often wrong. They say nothing about you or anybody you know.
 
@@ -15,7 +17,7 @@ It is all Java, in one process. The networks are trained by [jitNN](https://gith
 With [JBang](https://www.jbang.dev), without cloning anything:
 
 ```bash
-jbang tell@mikepapadim/time-will-tell
+jbang tell@mikepapadim
 ```
 
 Then open http://localhost:8108. You need Linux x86-64, an NVIDIA GPU with its driver, and the CUDA toolkit. TornadoVM comes from Maven Central; there is no SDK to install. The first start downloads the data of two studies, 0.7 MB.

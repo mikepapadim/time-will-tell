@@ -37,7 +37,7 @@ public final class Study {
     }
 
     public enum Source {
-        // the names of the columns are not in the file: matched with the original data, see docs/data.md
+        // the names of the columns are not in the files, see docs/data.md for where they come from
         SUPPORT("support/support_train_test.h5", "e398f49930e4efc4ecd675a72ac547f0d1ae25ccf13f6a1024cded12ea88a83e", "days", 5632, 1466, 10,
                 List.of(new Part(7098, 2144, 430072, 401680), new Part(1775, 458464, 567012, 559912)),
                 List.of(Column.number("Age", "years"), new Column("Sex", "", List.of("male", "female")), Column.number("Other illnesses", ""),
