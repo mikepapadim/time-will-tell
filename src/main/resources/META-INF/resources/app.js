@@ -292,7 +292,7 @@ async function hear(news) {
 async function facts() {
   const s = await get('/api/server');
   $('server').classList.remove('down');
-  $('server-facts').textContent = `${s.version} on Java ${s.java}, process ${s.pid}. Page up in ${s.startMillis} ms${s.aotCache ? ' with a Leyden cache' : ''}, all nine on the ${status.device} after ${(s.gpuMillis / 1000).toFixed(1)} s`;
+  $('server-facts').textContent = `${s.version} on Java ${s.java}. Page up in ${s.startMillis} ms${s.aotCache ? ' with a Leyden cache' : ''}, all nine on the ${status.device} after ${(s.gpuMillis / 1000).toFixed(1)} s`;
 }
 
 function connect() {
