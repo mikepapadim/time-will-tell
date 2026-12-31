@@ -41,7 +41,8 @@ In a clone, with JDK 25 or newer, `./run.sh` builds the demo and records an [AOT
 2. **Choose another method** below. All nine see the same people and have the same small network. Only the question is different.
 3. **Click a dot**, then move the sliders.
 4. **Choose A blood test:** 6,524 people over 50, and up to 14 years. Age says a lot there, so the networks are right about 80 % of pairs, and the dots sort themselves well. **Breast cancer** has 1,904 patients and up to 30 years.
-5. **Show the code.** Each method is a few lines.
+5. **Ask what from.** Of the people with the blood test, the study knows what they died from. A tenth network, DeepHit with several causes, learns that too: choose *What from* above the curve, and move the age.
+6. **Show the code.** Each method is a few lines.
 
 ## Why not just predict a number?
 
@@ -65,6 +66,16 @@ Of two patients whom a network has not seen, how often does it know who dies fir
 
 This is the time-dependent concordance, the mean of 25 trainings: five splits of the patients, and five networks for each. No method is more than 0.5 points away from pycox. The networks learn 10 times from everybody for SUPPORT, and 20 times for the other two; nobody tuned them. SUPPORT and FLCHAIN were trained on the GPU here, METABRIC with jitNN on the CPU. With only five trainings, the means of the two libraries were up to 1.2 points apart, which is chance.
 
+**What from?** For DeepHit with several causes (`DeepHit`) on FLCHAIN, also the means of 25 trainings, on the GPU, with 10 looks at everybody:
+
+| Who dies of it first? | pycox | Java |
+|---|---:|---:|
+| Heart and circulation | 83.7 % | 83.8 % |
+| Cancer | 69.1 % | 69.1 % |
+| Something else | 83.5 % | 83.5 % |
+
+**Do not trust the right edge of the curves.** Hardly anybody was followed for so long, and methods that cut time into pieces often let the last ones drop there. pycox does the same.
+
 **Is it faster than pycox? That is not the point.** Networks this small train in a fraction of a second on a CPU too. The page needs some seconds because it scores all nine again after every four steps.
 
 ## How it works
@@ -72,14 +83,15 @@ This is the time-dependent concordance, the mean of 25 trainings: five splits of
 - [`Losses`](src/main/java/demo/tell/survival/Losses.java): what the nine learn from, with the operators of jitNN. It finds the gradients by itself.
 - [`Method`](src/main/java/demo/tell/survival/Method.java): batches, steps and curves. *Cox with time* asks its network for every patient at every time, 262,144 answers at once.
 - [`Scores`](src/main/java/demo/tell/survival/Scores.java): two kernels of our own. One compares each patient with all others, 3 million pairs for SUPPORT. They are operators of jitNN (`CustomOp`), so one engine owns the memory of the GPU.
+- [`Causes`](src/main/java/demo/tell/survival/Causes.java): the tenth network, with a chance for each cause in each piece of time.
 - [`Labels`](src/main/java/demo/tell/survival/Labels.java): cuts time into 25 pieces with about as many deaths in each.
 - [`Race`](src/main/java/demo/tell/Race.java): the one thread that owns the GPU. The nine take turns.
 
-Not here, but in pycox: several causes of death (`DeepHit`), the scores for administrative censoring, simulated studies and the KKBox data.
+Not here, but in pycox: the scores for administrative censoring, simulated studies and the KKBox data.
 
 ## Tests
 
-`./mvnw package` runs them, on the GPU if there is one. They compare each loss, its gradients, the curves, the way time is cut, and the scores with numbers from pycox 0.3.0 (within 0.01 % of the largest), and check that each method learns. [`reference`](reference) has the Python scripts, and [`Compare`](src/test/java/demo/tell/survival/Compare.java) makes the table above.
+`./mvnw package` runs them, on the GPU if there is one. They compare each loss, its gradients, the curves, the way time is cut, and the scores with numbers from pycox 0.3.0 (within 0.01 % of the largest), and check that each method learns. [`reference`](reference) has the Python scripts, and [`Compare`](src/test/java/demo/tell/survival/Compare.java) makes the first table above, [`CompareCauses`](src/test/java/demo/tell/survival/CompareCauses.java) the second.
 
 ## License and data
 

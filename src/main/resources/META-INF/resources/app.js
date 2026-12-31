@@ -146,7 +146,7 @@ function drawCurves() {
     g.textAlign = at > w / 2 ? 'right' : 'left';
     g.fillText(died ? 'died' : 'last seen alive', at + (at > w / 2 ? -6 : 6), y(1) + 12);
   }
-  if (from && curves.from) { drawCauses(g, x, y, w); return; }
+  if (from && curves.from) { drawCauses(g, x, y); return; }
   const order = methods.map((_, m) => m).filter(m => m !== shown).concat(shown);
   for (const m of order) {
     g.strokeStyle = COLOURS[m];
@@ -160,32 +160,32 @@ function drawCurves() {
   g.lineWidth = 1;
 }
 
-/** One above the other: what is left is the chance to be alive. */
-function drawCauses(g, x, y, w) {
-  const below = curves.times.map(() => 0), names = [];
+/** One above the other: what is left is the chance to be alive. Only for 12 years: hardly anybody was followed for longer. */
+function drawCauses(g, x, y) {
+  const times = curves.times.filter(t => t <= 12 * 365.25), below = times.map(() => 0), names = [], right = x(times.at(-1)) - 8;
   people.causes.forEach((name, c) => {
     g.fillStyle = CAUSES[c] + '9c';
     g.strokeStyle = CAUSES[c];
     g.lineWidth = 2;
     g.beginPath();
-    curves.times.forEach((t, i) => g.lineTo(x(t), y(below[i])));
+    times.forEach((t, i) => g.lineTo(x(t), y(below[i])));
     const top = below.map((v, i) => v + curves.from[c][i]), last = top.length - 1;
-    for (let i = last; i >= 0; i--) g.lineTo(x(curves.times[i]), y(top[i]));
+    for (let i = last; i >= 0; i--) g.lineTo(x(times[i]), y(top[i]));
     g.fill();
     g.beginPath();
-    curves.times.forEach((t, i) => g.lineTo(x(t), y(top[i])));
+    times.forEach((t, i) => g.lineTo(x(t), y(top[i])));
     g.stroke();
     names.push([`${name} ${(100 * curves.from[c][last]).toFixed(0)} %`, y((below[last] + top[last]) / 2) + 5, CAUSES[c]]);
     top.forEach((v, i) => { below[i] = v; });
   });
-  names.push([`alive ${(100 * (1 - below.at(-1))).toFixed(0)} %`, y((1 + below.at(-1)) / 2) + 5, '#e8edf3']);
+  names.push([`alive after 12 years ${(100 * (1 - below.at(-1))).toFixed(0)} %`, y((1 + below.at(-1)) / 2) + 5, '#e8edf3']);
   for (let i = names.length - 2; i >= 0; i--) names[i][1] = Math.max(names[i][1], names[i + 1][1] + 17); // thin layers: one name below the other
   const over = Math.max(0, names[0][1] - y(0) + 4);
   g.textAlign = 'right';
   g.font = '600 13px system-ui, sans-serif';
   g.lineWidth = 4;
   g.strokeStyle = '#141a24';
-  for (const [text, at, colour] of names) { g.fillStyle = colour; g.strokeText(text, w - 20, at - over); g.fillText(text, w - 20, at - over); }
+  for (const [text, at, colour] of names) { g.fillStyle = colour; g.strokeText(text, right, at - over); g.fillText(text, right, at - over); }
   g.lineWidth = 1;
 }
 

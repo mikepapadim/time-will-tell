@@ -23,6 +23,6 @@ not check them against the original data.
 **FLCHAIN.** A [study of the free light chains in the blood](https://vincentarelbundock.github.io/Rdatasets/doc/survival/flchain.html) of people over 50
 in Olmsted County, Minnesota, from the R package `survival`, by way of Rdatasets (0.3 MB, a fixed commit). This file has names. As in pycox, only the
 6,524 people whose creatinine was measured take part. Unlike in pycox, the networks do not see the year of the sample, nor the FLC group, which follows
-from kappa and lambda.
+from kappa and lambda. The study groups the causes of death by the chapters of ICD-9: the demo shows *Circulatory*, *Neoplasms* (cancer), and all others together.
 
 SUPPORT recorded race, and the networks see it, as those of pycox do. The page has no control for it.
