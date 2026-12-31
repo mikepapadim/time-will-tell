@@ -1,6 +1,10 @@
 package demo.tell.survival;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 import ai.beestream.jitnn.Backend;
 import ai.beestream.jitnn.JitnnRuntime;
@@ -11,7 +15,6 @@ import uk.ac.manchester.tornado.api.TaskGraph;
 import uk.ac.manchester.tornado.api.TornadoExecutionPlan;
 import uk.ac.manchester.tornado.api.WorkerGrid1D;
 import uk.ac.manchester.tornado.api.enums.DataTransferMode;
-import uk.ac.manchester.tornado.api.exceptions.TornadoExecutionPlanException;
 import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 import uk.ac.manchester.tornado.api.types.arrays.IntArray;
 
@@ -89,7 +92,7 @@ public final class Scores {
     // end::scores[]
 
     /** @param curves of these people, in the same order */
-    public static Score of(Curves curves, float[] t, int[] e) {
+    public static synchronized Score of(Curves curves, float[] t, int[] e) {
         int people = t.length;
         float first = t[0];
         float last = t[0];
@@ -121,53 +124,103 @@ public final class Scores {
             weightAt[i] = share > 0 ? (float) (1 / share) : 0; // 0 only at the end, when nobody is left to weigh
             rowAt[i] = curves.row(at[i]);
         }
-        var right = new FloatArray(people);
-        var pairs = new FloatArray(people);
-        var wrong = new FloatArray(TIMES);
-        var weights = new FloatArray(TIMES);
-        FloatArray alive = FloatArray.fromArray(curves.alive());
-        IntArray row = IntArray.fromArray(curves.rows(t));
-        FloatArray times = FloatArray.fromArray(t);
-        IntArray events = IntArray.fromArray(e);
-        IntArray rows = IntArray.fromArray(rowAt);
-        FloatArray when = FloatArray.fromArray(here);
-        FloatArray heavyAt = FloatArray.fromArray(weightAt);
-        FloatArray heavy = FloatArray.fromArray(weight);
-        if (JitnnRuntime.backend() == Backend.TORNADO) {
+        Judge judge = JUDGES.computeIfAbsent(new Size(curves.times().length, people), Judge::new);
+        judge.look(curves.alive(), curves.rows(t), t, e, rowAt, here, weightAt, weight);
+        double good = 0;
+        double all = 0;
+        for (int i = 0; i < people; i++) {
+            good += judge.right.get(i);
+            all += judge.pairs.get(i);
+        }
+        double area = 0;
+        for (int i = 0; i < TIMES; i++) {
+            double value = judge.wrong.get(i) / judge.weights.get(i);
+            area += value * (i == 0 || i == TIMES - 1 ? 1 : i % 2 == 1 ? 4 : 2);
+        }
+        return new Score(good / all, area / (3 * (TIMES - 1)));
+    }
+
+    private record Size(int rows, int people) {
+    }
+
+    /** One for each size of curves, for as long as the program runs: closing a plan of TornadoVM while jitNN closes networks led to reads of freed memory on the GPU. */
+    private static final Map<Size, Judge> JUDGES = new HashMap<>();
+
+    /** The arrays of the kernels, and the plan that runs them. */
+    private static final class Judge {
+
+        final int people;
+        final FloatArray alive;
+        final IntArray row;
+        final FloatArray t;
+        final IntArray e;
+        final IntArray rowAt = new IntArray(TIMES);
+        final FloatArray at = new FloatArray(TIMES);
+        final FloatArray weightAt = new FloatArray(TIMES);
+        final FloatArray weight;
+        final FloatArray right;
+        final FloatArray pairs;
+        final FloatArray wrong = new FloatArray(TIMES);
+        final FloatArray weights = new FloatArray(TIMES);
+        private TornadoExecutionPlan plan;
+
+        Judge(Size size) {
+            people = size.people;
+            alive = new FloatArray(size.rows * people);
+            row = new IntArray(people);
+            t = new FloatArray(people);
+            e = new IntArray(people);
+            weight = new FloatArray(people);
+            right = new FloatArray(people);
+            pairs = new FloatArray(people);
+        }
+
+        void look(float[] alive, int[] row, float[] t, int[] e, int[] rowAt, float[] at, float[] weightAt, float[] weight) {
+            put(alive, this.alive);
+            put(t, this.t);
+            put(at, this.at);
+            put(weightAt, this.weightAt);
+            put(weight, this.weight);
+            put(row, this.row);
+            put(e, this.e);
+            put(rowAt, this.rowAt);
+            if (JitnnRuntime.backend() == Backend.TORNADO) {
+                if (plan == null) {
+                    plan = plan();
+                }
+                plan.execute();
+                return;
+            }
+            for (int i = 0; i < people; i++) { // the same methods, one person after the other
+                compare(i, this.alive, this.row, this.t, this.e, right, pairs, people);
+            }
+            for (int i = 0; i < TIMES; i++) {
+                judge(i, this.alive, this.rowAt, this.at, this.weightAt, this.t, this.e, this.weight, wrong, weights, people);
+            }
+        }
+
+        private static void put(float[] from, FloatArray to) {
+            MemorySegment.copy(from, 0, to.getSegment(), ValueLayout.JAVA_FLOAT, 0, from.length);
+        }
+
+        private static void put(int[] from, IntArray to) {
+            MemorySegment.copy(from, 0, to.getSegment(), ValueLayout.JAVA_INT, 0, from.length);
+        }
+
+        private TornadoExecutionPlan plan() {
             var context = new KernelContext();
             ImmutableTaskGraph graph = new TaskGraph("scores")
-                    .transferToDevice(DataTransferMode.EVERY_EXECUTION, alive, row, times, events, rows, when, heavyAt, heavy)
-                    .task("concordance", Scores::concordance, context, alive, row, times, events, right, pairs, people)
-                    .task("brier", Scores::brier, context, alive, rows, when, heavyAt, times, events, heavy, wrong, weights, people)
+                    .transferToDevice(DataTransferMode.EVERY_EXECUTION, alive, row, t, e, rowAt, at, weightAt, weight)
+                    .task("concordance", Scores::concordance, context, alive, row, t, e, right, pairs, people)
+                    .task("brier", Scores::brier, context, alive, rowAt, at, weightAt, t, e, weight, wrong, weights, people)
                     .transferToHost(DataTransferMode.EVERY_EXECUTION, right, pairs, wrong, weights).snapshot();
             var grid = new GridScheduler();
             grid.addWorkerGrid("scores.concordance", new WorkerGrid1D(people));
             grid.addWorkerGrid("scores.brier", new WorkerGrid1D(TIMES));
-            try (var plan = new TornadoExecutionPlan(graph)) {
-                plan.withGridScheduler(grid).execute();
-            } catch (TornadoExecutionPlanException problem) {
-                throw new IllegalStateException(problem);
-            }
-        } else { // the same methods, one person after the other
-            for (int i = 0; i < people; i++) {
-                compare(i, alive, row, times, events, right, pairs, people);
-            }
-            for (int i = 0; i < TIMES; i++) {
-                judge(i, alive, rows, when, heavyAt, times, events, heavy, wrong, weights, people);
-            }
+            var plan = new TornadoExecutionPlan(graph);
+            plan.withGridScheduler(grid);
+            return plan;
         }
-        double good = 0;
-        double all = 0;
-        for (int i = 0; i < people; i++) {
-            good += right.get(i);
-            all += pairs.get(i);
-        }
-        double area = 0;
-        for (int i = 0; i < TIMES; i++) {
-            double value = wrong.get(i) / weights.get(i);
-            area += value * (i == 0 || i == TIMES - 1 ? 1 : i % 2 == 1 ? 4 : 2);
-        }
-        return new Score(good / all, area / (3 * (TIMES - 1)));
     }
 
     static Integer[] order(float[] t) {
