@@ -119,7 +119,7 @@ function drawPeople() {
 function drawCurves() {
   const { g, w, h } = sheet($('curves'));
   if (!curves || !people) return;
-  const left = 44, bottom = 24, x = t => left + (w - left - 12) * t / end, y = s => 8 + (h - bottom - 12) * (1 - s);
+  const left = 50, bottom = 24, x = t => left + (w - left - 12) * t / end, y = s => 8 + (h - bottom - 12) * (1 - s);
   g.strokeStyle = '#2b3440';
   g.fillStyle = '#9aa7b5';
   g.textAlign = 'right';

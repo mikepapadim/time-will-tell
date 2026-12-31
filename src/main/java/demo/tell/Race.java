@@ -26,7 +26,7 @@ public class Race {
 
     private static final Logger LOG = Logger.getLogger("Race");
     /** Batches of 256 people between two looks. */
-    private static final int BATCHES = 8;
+    private static final int BATCHES = 4;
     /** Times in a curve of Cox; the others have about as many. */
     private static final int TIMES = 250;
     /** Times that the page gets of each curve. */
@@ -93,14 +93,13 @@ public class Race {
         String device = JitnnRuntime.backend() != Backend.TORNADO ? "CPU, slowly: jitNN found no GPU" : JitnnRuntime.onMetal() ? "GPU (Metal)" : JitnnRuntime.onCuda() ? "GPU (CUDA)" : "GPU";
         while (open) {
             if (study == null || study.source != wanted) {
-                go = false;
                 Study.Source source = wanted;
                 status = new Status(false, "", device, source.name(), false);
                 tell(status);
                 study = Study.load(source, 0);
                 fresh();
                 for (Method method : methods) { // compiles everything for the GPU; later turns replay it
-                    method.learn(1);
+                    method.learn();
                     look(method, 0);
                 }
                 people(new float[study.source.columns.size()]);
