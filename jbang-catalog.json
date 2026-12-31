@@ -1,0 +1,10 @@
+{
+  "catalogs": {},
+  "aliases": {
+    "tell": {
+      "script-ref": "Demo.java",
+      "description": "Nine neural networks learn who lives how long, and you watch, in Java on the GPU. Quarkus, jitNN, TornadoVM"
+    }
+  },
+  "templates": {}
+}

@@ -1,6 +1,8 @@
 package demo.tell.survival;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.SplittableRandom;
 
 import ai.beestream.jitnn.Grad;
@@ -56,10 +58,27 @@ public final class Method implements AutoCloseable {
     /** For Cox with time, whose network wants small numbers. */
     private final double meanTime;
     private final double deviationTime;
-    private Baseline baseline;
+    /** For each number of times that was asked for. */
+    private final Map<Integer, Baseline> baselines = new HashMap<>();
+    private int[] all = {};
+    private int next;
 
     /** The danger of somebody for whom the network says 0. */
     private record Baseline(double[] times, double[] danger) {
+
+        Baseline atMost(int most) {
+            if (times.length <= most) {
+                return this;
+            }
+            var fewer = new double[most];
+            var together = new double[most];
+            for (int r = 0; r < times.length; r++) {
+                int to = (int) ((long) r * most / times.length);
+                fewer[to] = times[r];
+                together[to] += danger[r];
+            }
+            return new Baseline(fewer, together);
+        }
     }
 
     public Method(Kind kind, Study study, long seed) {
@@ -92,25 +111,56 @@ public final class Method implements AutoCloseable {
 
     /** Looks once at everybody, 256 at a time. @return the mean loss */
     public double learn() {
-        baseline = null;
+        return learn(Integer.MAX_VALUE);
+    }
+
+    /** Goes on where it stopped, for at most this many batches, but not beyond the last person. @return the mean loss */
+    public double learn(int batches) {
+        baselines.clear();
         boolean pairs = kind == Kind.COX_CC || kind == Kind.COX_TIME;
-        int[] all = pairs ? died.clone() : identity(t.length);
-        for (int i = all.length - 1; i > 0; i--) {
-            int j = random.nextInt(i + 1);
-            int swap = all[i];
-            all[i] = all[j];
-            all[j] = swap;
+        if (next == all.length) {
+            all = pairs ? died.clone() : identity(t.length);
+            next = 0;
+            for (int i = all.length - 1; i > 0; i--) {
+                int j = random.nextInt(i + 1);
+                int swap = all[i];
+                all[i] = all[j];
+                all[j] = swap;
+            }
         }
         double sum = 0;
-        for (int from = 0; from < all.length; from += BATCH) {
-            int[] batch = Arrays.copyOfRange(all, from, Math.min(all.length, from + BATCH));
+        int begin = next;
+        for (int b = 0; b < batches && next < all.length; b++) {
+            int[] batch = Arrays.copyOfRange(all, next, Math.min(all.length, next + BATCH));
             Tensor loss = pairs ? pairs(batch) : kind == Kind.COX_PH ? cox(batch) : pieces(batch);
             loss.backward();
             optimizer.step();
             sum += loss.item() * batch.length; // now it all runs, as one GPU plan
             optimizer.zeroGrad();
+            next += batch.length;
         }
-        return sum / all.length;
+        return sum / (next - begin);
+    }
+
+    /** The same. @return how many batches it was */
+    public int learnSome(int batches) {
+        if (next == all.length) {
+            learn(1);
+            return 1;
+        }
+        int left = Math.min(batches, Math.ceilDiv(all.length - next, BATCH));
+        learn(left);
+        return left;
+    }
+
+    /** The share of people that it has looked at this time. */
+    public double seen() {
+        return next / (double) all.length;
+    }
+
+    /** True after everybody was looked at, and before it starts again. */
+    public boolean atEnd() {
+        return next == all.length;
     }
 
     private static int[] identity(int n) {
@@ -205,20 +255,22 @@ public final class Method implements AutoCloseable {
         return (float) ((time - meanTime) / deviationTime);
     }
 
-    /** @param features as {@link Study#features} gives them */
+    /** At all times, as pycox does it. @param features as {@link Study#features} gives them */
     public Curves curves(float[] features) {
+        return curves(features, Integer.MAX_VALUE);
+    }
+
+    /** @param most for Cox: times that are close together become one, until there are no more than this */
+    public Curves curves(float[] features, int most) {
         int people = features.length / study.width;
         if (kind == Kind.COX_TIME) {
-            return withTime(features, people);
+            return withTime(features, people, most);
         }
         float[] said = network.say(Tensor.of(features, people, study.width));
         if (!kind.cox()) {
             return curves(kind, labels, said, people);
         }
-        if (baseline == null) {
-            baseline = baseline(network.say(Tensor.of(x, t.length, study.width)), t, e);
-        }
-        return cox(baseline, said);
+        return cox(baselines.computeIfAbsent(most, m -> baseline(network.say(Tensor.of(x, t.length, study.width)), t, e).atMost(m)), said);
     }
 
     // ---- curves, on the CPU: a few numbers for each person
@@ -328,32 +380,11 @@ public final class Method implements AutoCloseable {
 
     // ---- Cox with time: the network answers for each person at each time
 
-    private Curves withTime(float[] features, int people) {
-        double[] times = Arrays.stream(died).mapToDouble(i -> t[i]).distinct().toArray();
-        if (baseline == null) {
-            var sums = new double[times.length];
-            var from = new int[times.length];
-            Arrays.setAll(from, r -> firstAt(times[r]));
-            var sorted = new float[x.length];
-            for (int i = 0; i < order.length; i++) {
-                System.arraycopy(x, order[i] * study.width, sorted, i * study.width, study.width);
-            }
-            ask(sorted, t.length, times, (r, i, said) -> {
-                if (i >= from[r]) {
-                    sums[r] += Math.exp(said);
-                }
-            });
-            var danger = new double[times.length];
-            for (int i : died) {
-                danger[Arrays.binarySearch(times, t[i])]++;
-            }
-            for (int r = 0; r < times.length; r++) {
-                danger[r] /= sums[r];
-            }
-            baseline = new Baseline(times, danger);
-        }
-        var alive = new float[times.length * people];
+    private Curves withTime(float[] features, int people, int most) {
+        Baseline baseline = baselines.computeIfAbsent(most, this::withTime);
+        double[] times = baseline.times;
         double[] danger = baseline.danger;
+        var alive = new float[times.length * people];
         ask(features, people, times, (r, i, said) -> alive[r * people + i] = (float) (danger[r] * Math.exp(said)));
         for (int i = 0; i < people; i++) {
             double sum = 0;
@@ -363,6 +394,31 @@ public final class Method implements AutoCloseable {
             }
         }
         return new Curves(times, alive, people);
+    }
+
+    private Baseline withTime(int most) {
+        double[] every = Arrays.stream(died).mapToDouble(i -> t[i]).distinct().toArray();
+        var events = new double[every.length];
+        for (int i : died) {
+            events[Arrays.binarySearch(every, t[i])]++;
+        }
+        Baseline fewer = new Baseline(every, events).atMost(most);
+        double[] times = fewer.times;
+        var sums = new double[times.length];
+        var from = new int[times.length];
+        Arrays.setAll(from, r -> firstAt(times[r]));
+        var sorted = new float[x.length];
+        for (int i = 0; i < order.length; i++) {
+            System.arraycopy(x, order[i] * study.width, sorted, i * study.width, study.width);
+        }
+        ask(sorted, t.length, times, (r, i, said) -> {
+            if (i >= from[r]) {
+                sums[r] += Math.exp(said);
+            }
+        });
+        var danger = new double[times.length];
+        Arrays.setAll(danger, r -> fewer.danger[r] / sums[r]);
+        return new Baseline(times, danger);
     }
 
     private interface Answer {

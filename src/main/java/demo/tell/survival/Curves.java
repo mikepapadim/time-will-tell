@@ -19,6 +19,15 @@ public record Curves(double[] times, float[] alive, int people) {
         return rows;
     }
 
+    /** The curve of the first person at other times; 1 before it begins. */
+    public float[] at(double[] others) {
+        var at = new float[others.length];
+        for (int i = 0; i < at.length; i++) {
+            at[i] = others[i] < times[0] ? 1 : alive[row(others[i]) * people];
+        }
+        return at;
+    }
+
     /** The area below the curve up to the last time that all studies have: how long, on average, up to there. */
     public float[] expected(double end) {
         var area = new double[people];
