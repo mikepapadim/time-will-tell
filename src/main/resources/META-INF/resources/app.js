@@ -72,10 +72,13 @@ function sheet(canvas) {
 }
 
 const days = () => people.unit === 'days';
-const MARKS = { days: [[3, '3 days'], [7, 'a week'], [30, 'a month'], [180, '6 months'], [365, 'a year'], [1826, '5 years']], months: [[12, '1 year'], [60, '5 years'], [120, '10'], [180, '15'], [240, '20'], [300, '25 years']] };
+const soon = () => people.name === 'SUPPORT'; // most of them died early
+const marks = () => MARKS[soon() ? 'soon' : people.unit];
+const YEARS = [[1, '1 year'], [2, '2'], [3, '3'], [5, '5 years'], [8, '8'], [10, '10'], [12, '12'], [14, '14 years']];
+const MARKS = { days: YEARS.filter(([y]) => ![2, 3].includes(y)).map(([y, name]) => [y * 365.25, name]), soon: [[3, '3 days'], [7, 'a week'], [30, 'a month'], [180, '6 months'], [365, 'a year'], [1826, '5 years']], months: [[12, '1 year'], [60, '5 years'], [120, '10'], [180, '15'], [240, '20'], [300, '25 years']] };
 // most of the very ill die early: their time is drawn on a logarithmic scale
 const LEFT = 26, BOTTOM = 24;
-const across = (t, w) => LEFT + (w - LEFT - 10) * (days() ? Math.log(Math.max(t, 3) / 3) / Math.log(end / 3) : t / end);
+const across = (t, w) => LEFT + (w - LEFT - 10) * (soon() ? Math.log(Math.max(t, 3) / 3) / Math.log(end / 3) : t / end);
 const wobble = i => ((i * 2654435761 >>> 0) / 2 ** 32 - .5) * 7;
 const spot = (i, w, h) => [across(people.t[i], w) + wobble(i), 8 + (h - BOTTOM - 16) * (1 - place[i])];
 
@@ -85,7 +88,7 @@ function drawPeople() {
   g.fillStyle = '#9aa7b5';
   g.strokeStyle = '#2b3440';
   g.textAlign = 'center';
-  for (const [t, name] of MARKS[people.unit]) {
+  for (const [t, name] of marks()) {
     const x = across(t, w);
     g.beginPath(); g.moveTo(x, 4); g.lineTo(x, h - BOTTOM); g.stroke();
     g.fillText(name, Math.min(Math.max(x, 34), w - 28), h - 7);
@@ -128,7 +131,7 @@ function drawCurves() {
     g.fillText(100 * s + ' %', left - 6, y(s) + 4);
   }
   g.textAlign = 'center';
-  for (const [t, name] of days() ? [[365, '1 year'], [730, '2'], [1096, '3'], [1461, '4'], [1826, '5 years']] : MARKS.months) g.fillText(name, x(t), h - 7);
+  for (const [t, name] of soon() ? [[365, '1 year'], [730, '2'], [1096, '3'], [1461, '4'], [1826, '5 years']] : marks()) g.fillText(name, x(t), h - 7);
   if (picked >= 0 && !changed) {
     const at = x(people.t[picked]), died = people.e[picked];
     g.strokeStyle = died ? '#ff8a6b' : '#6f8fb8';
@@ -264,7 +267,7 @@ async function load(name) {
   goal = null;
   curves = null;
   waiting = false;
-  $('people-title').textContent = `${people.t.length.toLocaleString('en')} patients, and how long they lived`;
+  $('people-title').textContent = `${people.t.length.toLocaleString('en')} ${people.name === 'FLCHAIN' ? 'people over 50 who gave blood for a study' : 'patients'}, and how long they lived`;
   pick(people.test.find(i => people.e[i] && people.t[i] > end * .12 && people.t[i] < end * .3));
   send({ show: shown });
   cards();

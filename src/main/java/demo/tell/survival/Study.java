@@ -7,6 +7,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -48,10 +49,14 @@ public final class Study {
         METABRIC("metabric/metabric_IHC4_clinical_train_test.h5", "e959131973c906c7e8b1e662c81160914768156a6da145a9bfed9b9ee8bf3e72", "months", 1280, 243, 20,
                 List.of(new Part(1523, 2144, 65112, 59020), new Part(381, 71204, 88492, 86968)),
                 List.of(Column.number("Gene MKI67", ""), Column.number("Gene EGFR", ""), Column.number("Gene PGR", ""), Column.number("Gene ERBB2", ""),
-                        Column.flag("Hormone therapy"), Column.flag("Radiotherapy"), Column.flag("Chemotherapy"), Column.flag("ER positive"), Column.number("Age", "years")));
+                        Column.flag("Hormone therapy"), Column.flag("Radiotherapy"), Column.flag("Chemotherapy"), Column.flag("ER positive"), Column.number("Age", "years"))),
+        FLCHAIN("https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/cc03c29690889dbe83089f5206e2422db8c3f71f/csv/survival/flchain.csv",
+                "a96bcc58addb4c127e5012c5974aec8c7daf66123ddb104f309a78f158daa563", "days", 4096, 1024, 20, List.of(),
+                List.of(Column.number("Age", "years"), new Column("Sex", "", List.of("male", "female")), Column.number("Light chain kappa", ""),
+                        Column.number("Light chain lambda", ""), Column.number("Creatinine", "mg/dl"), Column.flag("MGUS")));
 
         private static final String FROM = "https://raw.githubusercontent.com/jaredleekatzman/DeepSurv/master/experiments/data/";
-        final String file;
+        final String url;
         final String sha256;
         public final String unit;
         public final int training;
@@ -61,7 +66,7 @@ public final class Study {
         public final List<Column> columns;
 
         Source(String file, String sha256, String unit, int training, int validation, int epochs, List<Part> parts, List<Column> columns) {
-            this.file = file;
+            this.url = file.startsWith("https:") ? file : FROM + file;
             this.sha256 = sha256;
             this.unit = unit;
             this.training = training;
@@ -117,6 +122,9 @@ public final class Study {
 
     /** @param seed another one, and other people are for the test */
     public static Study load(Source source, long seed) throws IOException, InterruptedException {
+        if (source == Source.FLCHAIN) {
+            return table(source, new String(bytes(source), StandardCharsets.UTF_8), seed);
+        }
         ByteBuffer file = ByteBuffer.wrap(bytes(source)).order(ByteOrder.LITTLE_ENDIAN);
         int people = source.parts.stream().mapToInt(Part::rows).sum();
         int columns = source.columns.size();
@@ -133,10 +141,28 @@ public final class Study {
         return new Study(source, x, t, e, seed);
     }
 
-    /** Downloaded once from the repository of DeepSurv, and checked each time. */
+    /** Those whose creatinine was measured, as in pycox. The year, and the FLC group that follows from kappa and lambda, are left out. */
+    private static Study table(Source source, String csv, long seed) {
+        // rownames,age,sex,sample.yr,kappa,lambda,flc.grp,creatinine,mgus,futime,death,chapter
+        List<String[]> rows = csv.lines().skip(1).map(line -> line.replace("\"", "").split(",", -1)).filter(row -> !row[7].isEmpty() && !row[7].equals("NA")).toList();
+        int columns = source.columns.size();
+        var x = new float[rows.size() * columns];
+        var t = new float[rows.size()];
+        var e = new int[rows.size()];
+        for (int i = 0; i < t.length; i++) {
+            String[] row = rows.get(i);
+            float[] person = { Float.parseFloat(row[1]), row[2].equals("F") ? 1 : 0, Float.parseFloat(row[4]), Float.parseFloat(row[5]), Float.parseFloat(row[7]), Float.parseFloat(row[8]) };
+            System.arraycopy(person, 0, x, i * columns, columns);
+            t[i] = Float.parseFloat(row[9]);
+            e[i] = Integer.parseInt(row[10]);
+        }
+        return new Study(source, x, t, e, seed);
+    }
+
+    /** Downloaded once, and checked each time. */
     private static byte[] bytes(Source source) throws IOException, InterruptedException {
         String home = System.getenv().getOrDefault("XDG_CACHE_HOME", System.getProperty("user.home") + "/.cache");
-        Path path = Path.of(home, "time-will-tell", Path.of(source.file).getFileName().toString());
+        Path path = Path.of(home, "time-will-tell", source.url.substring(source.url.lastIndexOf('/') + 1));
         if (Files.exists(path)) {
             byte[] bytes = Files.readAllBytes(path);
             if (sha256(bytes).equals(source.sha256)) {
@@ -144,9 +170,9 @@ public final class Study {
             }
         }
         try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NORMAL).build()) {
-            var answer = client.send(HttpRequest.newBuilder(URI.create(Source.FROM + source.file)).timeout(Duration.ofSeconds(60)).build(), HttpResponse.BodyHandlers.ofByteArray());
+            var answer = client.send(HttpRequest.newBuilder(URI.create(source.url)).timeout(Duration.ofSeconds(60)).build(), HttpResponse.BodyHandlers.ofByteArray());
             if (answer.statusCode() != 200 || !sha256(answer.body()).equals(source.sha256)) {
-                throw new IOException("The data at " + Source.FROM + source.file + " is not what it was (HTTP " + answer.statusCode() + ")");
+                throw new IOException("The data at " + source.url + " is not what it was (HTTP " + answer.statusCode() + ")");
             }
             Files.createDirectories(path.getParent());
             Path part = Files.createTempFile(path.getParent(), "part", "");
