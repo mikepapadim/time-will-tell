@@ -162,6 +162,9 @@ class PycoxTest {
         Scores.Score score = Scores.of(new Curves(doubles(scores.get("steps")), floats(scores.get("surv")), t.length), t, ints(scores.get("e")));
         assertEquals(scores.get("concordance").asDouble(), score.concordance(), 1e-9);
         assertEquals(scores.get("integrated").asDouble(), score.brier(), TOLERANCE * score.brier());
+        assertEquals(scores.get("integratedSurprise").asDouble(), score.surprise(), TOLERANCE * score.surprise());
+        close(scores.get("brier"), score.wrong(), "Brier score at each time");
+        close(scores.get("surprise"), score.surprised(), "log-likelihood at each time");
     }
 
     @ParameterizedTest

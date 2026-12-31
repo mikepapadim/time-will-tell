@@ -9,6 +9,7 @@ import ai.beestream.jitnn.JitnnRuntime;
 import ai.beestream.jitnn.Tensor;
 import ai.beestream.jitnn.engine.Emitter;
 import uk.ac.manchester.tornado.api.KernelContext;
+import uk.ac.manchester.tornado.api.math.TornadoMath;
 import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 import uk.ac.manchester.tornado.api.types.arrays.IntArray;
 
@@ -16,12 +17,16 @@ import uk.ac.manchester.tornado.api.types.arrays.IntArray;
 public final class Scores {
 
     /** @param concordance of two people, how often the one who died first had the lower curve: 0.5 is a guess, 1 is always
-     * @param brier how far the curves are from what happened, over all times: 0 is perfect, 0.25 is always saying one half */
-    public record Score(double concordance, double brier) {
+     * @param brier how far the curves are from what happened, over all times: 0 is perfect, 0.25 is always saying one half
+     * @param surprise the same with a logarithm, which punishes those who were sure and wrong: the negative binomial log-likelihood of pycox
+     * @param times from the first to the last time @param wrong the Brier score at each of them @param surprised the other at each of them */
+    public record Score(double concordance, double brier, double surprise, double[] times, float[] wrong, float[] surprised) {
     }
 
     /** Times for the Brier score. An odd number: Simpson's rule takes them in pairs. */
     static final int TIMES = 101;
+
+    private static final float LITTLE = 1e-7f;
 
     private Scores() {
     }
@@ -63,28 +68,32 @@ public final class Scores {
     }
 
     /** At one time, over all people. Those who left early are missing from later times, so the others count for more. */
-    static void brier(KernelContext context, FloatArray alive, IntArray rowAt, FloatArray at, FloatArray weightAt, FloatArray t, IntArray e, FloatArray weight, FloatArray wrong, FloatArray weights, int people) {
+    static void brier(KernelContext context, FloatArray alive, IntArray rowAt, FloatArray at, FloatArray weightAt, FloatArray t, IntArray e, FloatArray weight, FloatArray wrong, FloatArray surprise, FloatArray weights, int people) {
         if (context.globalIdx < TIMES) {
-            judge(context.globalIdx, alive, rowAt, at, weightAt, t, e, weight, wrong, weights, people);
+            judge(context.globalIdx, alive, rowAt, at, weightAt, t, e, weight, wrong, surprise, weights, people);
         }
     }
 
-    private static void judge(int time, FloatArray alive, IntArray rowAt, FloatArray at, FloatArray weightAt, FloatArray t, IntArray e, FloatArray weight, FloatArray wrong, FloatArray weights, int people) {
+    private static void judge(int time, FloatArray alive, IntArray rowAt, FloatArray at, FloatArray weightAt, FloatArray t, IntArray e, FloatArray weight, FloatArray wrong, FloatArray surprise, FloatArray weights, int people) {
         int start = rowAt.get(time) * people;
         float now = at.get(time);
         float sum = 0;
+        float logs = 0;
         float all = 0;
         for (int i = 0; i < people; i++) {
             float chance = alive.get(start + i);
             if (t.get(i) > now) {
                 sum += (1 - chance) * (1 - chance) * weightAt.get(time);
+                logs -= TornadoMath.log(TornadoMath.max(chance, LITTLE)) * weightAt.get(time);
                 all += weightAt.get(time);
             } else if (e.get(i) == 1) {
                 sum += chance * chance * weight.get(i);
+                logs -= TornadoMath.log(TornadoMath.max(1 - chance, LITTLE)) * weight.get(i);
                 all += weight.get(i);
             }
         }
         wrong.set(time, sum);
+        surprise.set(time, logs);
         weights.set(time, all);
     }
     // end::scores[]
@@ -125,6 +134,7 @@ public final class Scores {
         float[] right;
         float[] pairs;
         float[] wrong;
+        float[] surprise;
         float[] weights;
         if (JitnnRuntime.backend() == Backend.TORNADO) {
             Tensor alive = Tensor.of(curves.alive(), curves.times().length, people);
@@ -135,13 +145,14 @@ public final class Scores {
             right = compared[0].toFloatArray(); // now both run, as one GPU plan
             pairs = compared[1].toFloatArray();
             wrong = judged[0].toFloatArray();
-            weights = judged[1].toFloatArray();
+            surprise = judged[1].toFloatArray();
+            weights = judged[2].toFloatArray();
         } else { // the same methods, one person after the other
             FloatArray alive = FloatArray.fromArray(curves.alive());
             FloatArray times = FloatArray.fromArray(t);
             IntArray died = IntArray.fromArray(e);
             IntArray row = IntArray.fromArray(curves.rows(t));
-            var all = new FloatArray[] {new FloatArray(people), new FloatArray(people), new FloatArray(TIMES), new FloatArray(TIMES)};
+            var all = new FloatArray[] {new FloatArray(people), new FloatArray(people), new FloatArray(TIMES), new FloatArray(TIMES), new FloatArray(TIMES)};
             for (int i = 0; i < people; i++) {
                 compare(i, alive, row, times, died, all[0], all[1], people);
             }
@@ -150,12 +161,13 @@ public final class Scores {
             FloatArray heavyAt = FloatArray.fromArray(weightAt);
             FloatArray heavy = FloatArray.fromArray(weight);
             for (int i = 0; i < TIMES; i++) {
-                judge(i, alive, rows, when, heavyAt, times, died, heavy, all[2], all[3], people);
+                judge(i, alive, rows, when, heavyAt, times, died, heavy, all[2], all[3], all[4], people);
             }
             right = all[0].toHeapArray();
             pairs = all[1].toHeapArray();
             wrong = all[2].toHeapArray();
-            weights = all[3].toHeapArray();
+            surprise = all[3].toHeapArray();
+            weights = all[4].toHeapArray();
         }
         double good = 0;
         double all = 0;
@@ -163,12 +175,30 @@ public final class Scores {
             good += right[i];
             all += pairs[i];
         }
+        for (int i = 0; i < TIMES; i++) {
+            wrong[i] /= weights[i];
+            surprise[i] /= weights[i];
+        }
+        return new Score(good / all, mean(wrong), mean(surprise), at, wrong, surprise);
+    }
+
+    /** Over all times, by Simpson's rule. */
+    private static double mean(float[] values) {
         double area = 0;
         for (int i = 0; i < TIMES; i++) {
-            double value = wrong[i] / weights[i];
-            area += value * (i == 0 || i == TIMES - 1 ? 1 : i % 2 == 1 ? 4 : 2);
+            area += values[i] * (i == 0 || i == TIMES - 1 ? 1.0 : i % 2 == 1 ? 4 : 2);
         }
-        return new Score(good / all, area / (3 * (TIMES - 1)));
+        return area / (3 * (TIMES - 1));
+    }
+
+    /** What somebody knows who knows nothing of a person: the same curve for everybody, from those who were there to learn from (Kaplan and Meier, 1958). */
+    public static Curves sameForAll(float[] t, int[] e, int people) {
+        Labels.KaplanMeier all = Labels.KaplanMeier.of(t, e, 1);
+        var alive = new float[all.times().length * people];
+        for (int i = 0; i < alive.length; i++) {
+            alive[i] = (float) all.alive()[i / people];
+        }
+        return new Curves(all.times(), alive, people);
     }
 
     /** Both kernels as operators of jitNN: it compiles them, and one engine owns all memory of the GPU. */
@@ -181,13 +211,13 @@ public final class Scores {
                 e.task(Emitter.grid1D(people), (graph, id) -> graph.task(id, Scores::concordance, e.context(), alive, row, t, died, right, pairs, people));
             }).build();
     private static final CustomOp BRIER = CustomOp.builder("brier").inputs(DType.F32, DType.I32, DType.F32, DType.F32, DType.F32, DType.I32, DType.F32)
-            .output((in, numbers) -> in[1].shape(), DType.F32).output((in, numbers) -> in[1].shape(), DType.F32)
+            .output((in, numbers) -> in[1].shape(), DType.F32).output((in, numbers) -> in[1].shape(), DType.F32).output((in, numbers) -> in[1].shape(), DType.F32)
             .launch((e, n) -> {
                 FloatArray alive = e.f32(n.in(0)), at = e.f32(n.in(2)), weightAt = e.f32(n.in(3)), t = e.f32(n.in(4)), weight = e.f32(n.in(6));
-                FloatArray wrong = e.f32(n.out(0)), weights = e.f32(n.out(1));
+                FloatArray wrong = e.f32(n.out(0)), surprise = e.f32(n.out(1)), weights = e.f32(n.out(2));
                 IntArray rowAt = e.i32(n.in(1)), died = e.i32(n.in(5));
                 int people = n.in(4).shape().dim(0);
-                e.task(Emitter.grid1D(TIMES), (graph, id) -> graph.task(id, Scores::brier, e.context(), alive, rowAt, at, weightAt, t, died, weight, wrong, weights, people));
+                e.task(Emitter.grid1D(TIMES), (graph, id) -> graph.task(id, Scores::brier, e.context(), alive, rowAt, at, weightAt, t, died, weight, wrong, surprise, weights, people));
             }).build();
 
     static Integer[] order(float[] t) {

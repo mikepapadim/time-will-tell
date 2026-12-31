@@ -90,7 +90,7 @@ s = np.sort(rng.random((len(steps), k)).round(2), axis=0)[::-1].astype("float32"
 ev = EvalSurv(pd.DataFrame(s, steps), t, e, censor_surv="km")
 grid = np.linspace(t.min(), t.max(), 101)
 out["scores"] = {"t": flat(t), "e": e.tolist(), "steps": flat(steps), "surv": flat(s), "concordance": ev.concordance_td(),
-                 "brier": flat(ev.brier_score(grid)), "integrated": ev.integrated_brier_score(grid)}
+                 "brier": flat(ev.brier_score(grid)), "integrated": ev.integrated_brier_score(grid), "surprise": flat(ev.nbll(grid)), "integratedSurprise": ev.integrated_nbll(grid)}
 
 # the baseline of Cox, with g as the answers for k patients
 cox = CoxPH(same)

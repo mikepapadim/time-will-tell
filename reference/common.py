@@ -7,8 +7,9 @@ import numpy as np
 import pandas as pd
 
 warnings.filterwarnings("ignore")
-FILES = {"support": "support_train_test.h5", "metabric": "metabric_IHC4_clinical_train_test.h5", "flchain": "flchain.csv"}
-SIZES = {"support": (5632, 1466), "metabric": (1280, 243), "flchain": (4096, 1024)}  # training, validation; the rest is for the test
+FILES = {"support": "support_train_test.h5", "metabric": "metabric_IHC4_clinical_train_test.h5", "flchain": "flchain.csv",
+         "gbsg": "gbsg_cancer_train_test.h5"}
+SIZES = {"support": (5632, 1466), "metabric": (1280, 243), "flchain": (4096, 1024), "gbsg": (1536, 256)}  # training, validation; the rest is for the test
 
 
 def read(study, directory):
@@ -45,6 +46,7 @@ def features(study, x, train):
         "support": ([0, 2, 7, 8, 9, 10, 11, 12, 13], [1, 4, 5], [(3, 6), (6, 3)]),
         "metabric": ([0, 1, 2, 3, 8], [4, 5, 6, 7], []),
         "flchain": ([0, 2, 3, 4], [1, 5], []),
+        "gbsg": ([3, 4, 5, 6], [0, 2], [(1, 3)]),
     }[study]
     x64 = x.astype("float64")
     columns = [(x64[:, i] - x64[train, i].mean()) / x64[train, i].std() for i in numbers]

@@ -20,7 +20,7 @@ let asked = 0;
 let waiting = false;
 let changed = false;
 let isTest = null;
-let from = false; // what they died from, instead of how long
+let shows = 'long'; // or 'from': what they died from, or 'wrong': how far the networks are off
 let causeScores = null;
 const CAUSES = ['#ff8a6b', '#c69bff', '#ffd166'];
 let end = 1;
@@ -37,7 +37,7 @@ methods.forEach((method, m) => {
   card.innerHTML = '<b></b><strong>0.500</strong><span class="bar"><i></i></span><small></small>';
   card.querySelector('b').textContent = method.title;
   card.querySelector('small').textContent = method.idea;
-  card.onclick = () => { shown = m; send({ show: m }); cards(); drawCurves(); };
+  card.onclick = () => { shown = m; send({ show: m }); cards(); causeWords(); drawCurves(); };
   $('methods').append(card);
 });
 
@@ -54,7 +54,7 @@ function cards() {
   });
   const turn = turns[shown];
   if (turn && people) {
-    $('people-text').textContent = `${methods[shown].title} puts those on top whom it expects to live longest. Of two people it does not know, it is right about who dies first in ${(100 * turn.concordance).toFixed(1)} % of pairs. Guessing gives 50 %.`;
+    $('people-text').textContent = `${methods[shown].title} puts those on top whom it expects ${say().longest}. Of two people it does not know, it is right about ${say().first} in ${(100 * turn.concordance).toFixed(1)} % of pairs. Guessing gives 50 %.`;
     $('speed').textContent = turn.progress > 0 ? `${methods[shown].title}: ${turn.learnMillis.toFixed(0)} ms of learning so far` : '';
   }
 }
@@ -76,9 +76,10 @@ function sheet(canvas) {
 
 const days = () => people.unit === 'days';
 const soon = () => people.name === 'SUPPORT'; // most of them died early
+const curveMarks = () => soon() ? [[365, '1 year'], [730, '2'], [1096, '3'], [1461, '4'], [1826, '5 years']] : marks();
 const marks = () => MARKS[soon() ? 'soon' : people.unit];
 const YEARS = [[1, '1 year'], [2, '2'], [3, '3'], [5, '5 years'], [8, '8'], [10, '10'], [12, '12'], [14, '14 years']];
-const MARKS = { days: YEARS.filter(([y]) => ![2, 3].includes(y)).map(([y, name]) => [y * 365.25, name]), soon: [[3, '3 days'], [7, 'a week'], [30, 'a month'], [180, '6 months'], [365, 'a year'], [1826, '5 years']], months: [[12, '1 year'], [60, '5 years'], [120, '10'], [180, '15'], [240, '20'], [300, '25 years']] };
+const MARKS = { days: YEARS.filter(([y]) => ![2, 3].includes(y)).map(([y, name]) => [y * 365.25, name]), soon: [[3, '3 days'], [7, 'a week'], [30, 'a month'], [180, '6 months'], [365, 'a year'], [1826, '5 years']], months: [[12, '1 year'], [36, '3'], [60, '5 years'], [120, '10'], [180, '15'], [240, '20'], [300, '25 years']] };
 // most of the very ill die early: their time is drawn on a logarithmic scale
 const LEFT = 26, BOTTOM = 24;
 const across = (t, w) => LEFT + (w - LEFT - 10) * (soon() ? Math.log(Math.max(t, 3) / 3) / Math.log(end / 3) : t / end);
@@ -92,6 +93,7 @@ function drawPeople() {
   g.strokeStyle = '#2b3440';
   g.textAlign = 'center';
   for (const [t, name] of marks()) {
+    if (t > end) continue;
     const x = across(t, w);
     g.beginPath(); g.moveTo(x, 4); g.lineTo(x, h - BOTTOM); g.stroke();
     g.fillText(name, Math.min(Math.max(x, 34), w - 28), h - 7);
@@ -99,10 +101,10 @@ function drawPeople() {
   g.save();
   g.translate(13, (h - BOTTOM) / 2);
   g.rotate(-Math.PI / 2);
-  g.fillText('expected to live longer \u2192', 0, 0);
+  g.fillText(say().up, 0, 0);
   g.restore();
   const size = people.t.length > 4000 ? 1.5 : 2.4;
-  const groups = from ? people.cause : people.e;
+  const from = shows === 'from', groups = from ? people.cause : people.e;
   for (let group = 0; group <= (from ? CAUSES.length : 1); group++) {
     g.fillStyle = group ? CAUSES[group - 1] + 'c8' : 'rgb(111 143 184 / .38)';
     g.beginPath();
@@ -126,6 +128,7 @@ function drawPeople() {
 function drawCurves() {
   const { g, w, h } = sheet($('curves'));
   if (!curves || !people) return;
+  if (shows === 'wrong') { drawWrong(g, w, h); return; }
   const left = 50, bottom = 24, x = t => left + (w - left - 12) * t / end, y = s => 8 + (h - bottom - 12) * (1 - s);
   g.strokeStyle = '#2b3440';
   g.fillStyle = '#9aa7b5';
@@ -135,7 +138,7 @@ function drawCurves() {
     g.fillText(100 * s + ' %', left - 6, y(s) + 4);
   }
   g.textAlign = 'center';
-  for (const [t, name] of soon() ? [[365, '1 year'], [730, '2'], [1096, '3'], [1461, '4'], [1826, '5 years']] : marks()) g.fillText(name, Math.min(x(t), w - 28), h - 7);
+  for (const [t, name] of curveMarks()) if (t <= end) g.fillText(name, Math.min(x(t), w - 28), h - 7);
   if (picked >= 0 && !changed) {
     const at = x(people.t[picked]), died = people.e[picked];
     g.strokeStyle = died ? '#ff8a6b' : '#6f8fb8';
@@ -144,9 +147,9 @@ function drawCurves() {
     g.setLineDash([]);
     g.fillStyle = g.strokeStyle;
     g.textAlign = at > w / 2 ? 'right' : 'left';
-    g.fillText(died ? 'died' : 'last seen alive', at + (at > w / 2 ? -6 : 6), y(1) + 12);
+    g.fillText(died ? say().mark : `last seen ${say().not}`, at + (at > w / 2 ? -6 : 6), y(1) + 12);
   }
-  if (from && curves.from) { drawCauses(g, x, y); return; }
+  if (shows === 'from' && curves.from) { drawCauses(g, x, y); return; }
   const order = methods.map((_, m) => m).filter(m => m !== shown).concat(shown);
   for (const m of order) {
     g.strokeStyle = COLOURS[m];
@@ -157,6 +160,36 @@ function drawCurves() {
     g.stroke();
   }
   g.globalAlpha = 1;
+  g.lineWidth = 1;
+}
+
+/** At each time, how far off: a line for each network, and one for somebody who says the same of everybody. */
+function drawWrong(g, w, h) {
+  const same = people.everybody, first = same.times[0], left = 50, bottom = 24, most = .3;
+  const x = t => left + (w - left - 12) * t / end, y = v => 8 + (h - bottom - 12) * (1 - Math.min(v, most) / most);
+  g.strokeStyle = '#2b3440';
+  g.fillStyle = '#9aa7b5';
+  g.textAlign = 'right';
+  for (const v of [0, .1, .2, .3]) {
+    g.beginPath(); g.moveTo(left, y(v)); g.lineTo(w - 12, y(v)); g.stroke();
+    g.fillText(v.toFixed(1), left - 6, y(v) + 4);
+  }
+  g.textAlign = 'center';
+  for (const [t, name] of curveMarks()) if (t <= end) g.fillText(name, Math.min(x(t), w - 28), h - 7);
+  const line = values => { g.beginPath(); values.forEach((v, i) => { if (Number.isFinite(v)) g.lineTo(x(same.times[i]), y(v)); }); g.stroke(); };
+  for (const m of methods.map((_, m) => m).filter(m => m !== shown).concat(shown)) {
+    if (!turns[m]) continue;
+    g.strokeStyle = COLOURS[m];
+    g.globalAlpha = m === shown ? 1 : .45;
+    g.lineWidth = m === shown ? 3.5 : 1.3;
+    line(turns[m].wrong);
+  }
+  g.globalAlpha = 1;
+  g.strokeStyle = '#fff';
+  g.lineWidth = 2;
+  g.setLineDash([6, 5]);
+  line(same.wrong);
+  g.setLineDash([]);
   g.lineWidth = 1;
 }
 
@@ -190,27 +223,31 @@ function drawCauses(g, x, y) {
 }
 
 function legend() {
-  const spot = (colour, text, hollow) => `<span><i style="${hollow ? 'background:none;border:2px solid ' : 'background:'}${colour}"></i>${text}</span>`;
-  $('legend').innerHTML = (from ? people.causes.map((name, c) => spot(CAUSES[c], 'died: ' + name)).join('') : spot(CAUSES[0], 'died then'))
-    + spot('#6f8fb8', from ? 'alive when last seen' : 'alive when last seen, so nobody knows', true) + spot('#fff', 'the one on the right', true);
+  const from = shows === 'from', spot = (colour, text, hollow) => `<span><i style="${hollow ? 'background:none;border:2px solid ' : 'background:'}${colour}"></i>${text}</span>`;
+  $('legend').innerHTML = (from ? people.causes.map((name, c) => spot(CAUSES[c], 'died: ' + name)).join('') : spot(CAUSES[0], say().then))
+    + spot('#6f8fb8', from ? 'alive when last seen' : say().not + ' when last seen, so nobody knows', true) + spot('#fff', 'the one on the right', true);
 }
 
-function view(causes) {
-  from = causes && people.causes.length > 0;
-  $('views').hidden = !people.causes.length;
-  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.view === 'from') === from));
+function view(name) {
+  shows = name === 'from' && !people.causes.length ? 'long' : name;
+  document.querySelector('[data-view=from]').hidden = !people.causes.length;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === shows));
+  $('sliders').hidden = shows === 'wrong';
   causeWords();
   legend();
   words();
   drawPeople();
   drawCurves();
 }
-document.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => view(b.dataset.view === 'from'); });
+document.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => view(b.dataset.view); });
 
+/** The text below: how good the network with the causes is, or what the lines of How wrong are. */
 function causeWords() {
-  $('cause-text').hidden = !from || !causeScores;
-  if (causeScores) $('cause-text').textContent = 'One more network, DeepHit with several causes. Of two people it does not know, who dies of it first? Right in '
+  const turn = turns[shown], same = people?.everybody;
+  $('cause-text').hidden = shows === 'long' || shows === 'from' && !causeScores;
+  if (shows === 'from' && causeScores) $('cause-text').textContent = 'One more network, DeepHit with several causes. Of two people it does not know, who dies of it first? Right in '
     + people.causes.map((name, c) => `${(100 * causeScores[c]).toFixed(0)} % for ${name}`).join(', ') + '.';
+  if (shows === 'wrong' && turn) $('cause-text').textContent = `The Brier score. A network that says 80 % is off by 0.2 if it does not happen as it hoped by then, and by 0.8 if it does; this is the mean of the squares, so lower is better. Dashed: somebody who knows nothing of a person and says the same of everybody. Over all times: ${methods[shown].title} ${turn.brier.toFixed(3)}, dashed ${same.brier.toFixed(3)}. With a logarithm, which punishes those who were sure and wrong: ${turn.surprise.toFixed(3)} and ${same.surprise.toFixed(3)}.`;
 }
 
 function frame() {
@@ -229,6 +266,10 @@ addEventListener('resize', () => { drawPeople(); drawCurves(); });
 
 // ---- one patient
 
+// what counts in a study: for the one after an operation, the cancer coming back counts as much as death
+const say = () => people.name === 'GBSG'
+  ? { people: 'women with breast cancer, and how long it stayed away', longest: 'to stay well longest', first: 'whose cancer comes back first, or who dies first', then: 'came back then, or died', mark: 'came back, or died', not: 'well', up: 'expected to stay well longer \u2192', after: 'It came back, or she died, after', until: 'Was well when last seen, after' }
+  : { people: people.name === 'FLCHAIN' ? 'people over 50, and how long they lived' : 'patients, and how long they lived', longest: 'to live longest', first: 'who dies first', then: 'died then', mark: 'died', not: 'alive', up: 'expected to live longer \u2192', after: 'Died after', until: 'Was alive when last seen, after' };
 const span = () => days() ? t => t < 60 ? `${Math.round(t)} days` : t < 730 ? `${Math.round(t / 30.4)} months` : `${(t / 365.25).toFixed(1)} years` : t => t < 24 ? `${Math.round(t)} months` : `${(t / 12).toFixed(1)} years`;
 
 function pick(i) {
@@ -244,9 +285,14 @@ function pick(i) {
 
 function words() {
   if (picked < 0) return;
+  if (shows === 'wrong') {
+    $('curve-title').textContent = 'How wrong are they?';
+    $('curve-text').textContent = 'At each time, for people whom no network has learned from.';
+    return;
+  }
   $('curve-title').textContent = changed ? 'Somebody who was not in the study' : 'One patient';
   $('curve-text').textContent = changed ? 'What the networks would say. Nobody knows what would have happened.'
-    : `${people.e[picked] ? from ? `Died of ${people.causes[people.cause[picked] - 1]} after` : 'Died after' : 'Was alive when last seen, after'} ${span()(people.t[picked])}. ${isTest[picked] ? 'No network has learned from this one.' : 'The networks learn from this one, or could have.'}`;
+    : `${people.e[picked] ? shows === 'from' ? `Died of ${people.causes[people.cause[picked] - 1]} after` : say().after : say().until} ${span()(people.t[picked])}. ${isTest[picked] ? 'No network has learned from this one.' : 'The networks learn from this one, or could have.'}`;
 }
 
 function sliders() {
@@ -265,9 +311,9 @@ function sliders() {
     } else {
       const input = document.createElement('input'), values = range(c);
       Object.assign(input, { type: 'range', min: values[0], max: values[1], step: 'any', value: person[c] });
-      const say = () => { output.textContent = `${person[c].toFixed(values[1] - values[0] < 20 && column.name !== 'Other illnesses' ? 1 : 0)} ${column.unit}`; };
-      input.oninput = () => { change(c, column.name === 'Other illnesses' ? Math.round(+input.value) : +input.value); say(); };
-      say();
+      const whole = values.whole, tell = () => { output.textContent = `${person[c].toFixed(values[1] - values[0] < 20 && !whole ? 1 : 0)} ${column.unit}`; };
+      input.oninput = () => { change(c, whole ? Math.round(+input.value) : +input.value); tell(); };
+      tell();
       label.append(input);
     }
     $('sliders').append(label);
@@ -279,7 +325,7 @@ const ranges = new Map();
 function range(c) {
   if (!ranges.has(c)) {
     const columns = people.columns.length, all = Float32Array.from(people.t, (_, i) => people.x[i * columns + c]).sort();
-    ranges.set(c, [all[Math.floor(all.length * .01)], all[Math.floor(all.length * .99)]]);
+    ranges.set(c, Object.assign([all[Math.floor(all.length * .01)], all[Math.floor(all.length * .99)]], { whole: all.every(Number.isInteger) }));
   }
   return ranges.get(c);
 }
@@ -326,22 +372,23 @@ async function load(name) {
   goal = null;
   curves = null;
   waiting = false;
-  $('people-title').textContent = `${people.t.length.toLocaleString('en')} ${people.name === 'FLCHAIN' ? 'people over 50' : 'patients'}, and how long they lived`;
+  $('people-title').textContent = `${people.t.length.toLocaleString('en')} ${say().people}`;
   pick(people.test.find(i => people.e[i] && people.t[i] > end * .12 && people.t[i] < end * .3));
   send({ show: shown });
   cards();
-  view(from);
+  view(shows);
 }
 
 async function hear(news) {
   if (news.type === 'turn') {
     turns[news.method] = news;
     cards();
+    if (shows === 'wrong') { causeWords(); drawCurves(); }
     if (picked >= 0 && news.method === shown) ask();
   } else if (news.type === 'causes') {
     causeScores = news.concordance;
     causeWords();
-    if (from) ask();
+    if (shows === 'from') ask();
   } else if (news.type === 'person') {
     waiting = false;
     if (people && news.alive.length) { curves = news; drawCurves(); }

@@ -20,7 +20,7 @@
     <p class="legend" id="legend"><span><i class="died"></i>died then</span><span><i class="alive"></i>alive when last seen, so nobody knows</span><span><i class="picked"></i>the one on the right</span></p>
   </section>
   <section class="panel">
-    <div class="head"><h2 id="curve-title">One patient</h2><div class="views" id="views" hidden><button data-view="long" aria-pressed="true">How long</button><button data-view="from" aria-pressed="false">What from</button></div></div>
+    <div class="head"><h2 id="curve-title">One patient</h2><div class="views" id="views"><button data-view="long" aria-pressed="true">How long</button><button data-view="from" aria-pressed="false">What from</button><button data-view="wrong" aria-pressed="false">How wrong</button></div></div>
     <p class="dim" id="curve-text">Click a dot, then change what was known at the start.</p>
     <div class="plot"><canvas id="curves" aria-label="The chance to be alive over time, a line for each network"></canvas></div>
     <div id="sliders"></div>
@@ -34,7 +34,7 @@
 </main>
 <nav>
   <div class="tools"><button id="learn" class="main" disabled>Forget all and learn again</button></div>
-  <div class="tools" id="studies"><button data-study="SUPPORT">Very ill in hospital</button><button data-study="METABRIC">Breast cancer</button><button data-study="FLCHAIN">A blood test</button></div>
+  <div class="tools" id="studies"><button data-study="SUPPORT">Very ill in hospital</button><button data-study="METABRIC">Breast cancer</button><button data-study="FLCHAIN">A blood test</button><button data-study="GBSG">After an operation</button></div>
   <div class="tools"><button id="show" aria-pressed="false">Show the code</button></div>
 </nav>
 <p class="warning"><b>Not medical advice.</b> These are old studies and small networks that are often wrong. They show how such methods work, and say nothing about you or anybody you know.</p>

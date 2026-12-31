@@ -28,7 +28,7 @@ public class RaceApi {
     }
 
     /** @param x a row for each person @param test the numbers of those whom nobody learns from */
-    public record People(String name, String unit, List<Study.Column> columns, float[] x, float[] t, int[] e, List<String> causes, int[] cause, int[] test, int learnedFrom) {
+    public record People(String name, String unit, List<Study.Column> columns, float[] x, float[] t, int[] e, List<String> causes, int[] cause, int[] test, int learnedFrom, Race.Everybody everybody) {
     }
 
     private static volatile long startMillis;
@@ -67,11 +67,12 @@ public class RaceApi {
     @GET
     @Path("/people")
     public People people() {
+        Race.Everybody everybody = race.everybody();
         Study study = race.study();
-        if (study == null) {
+        if (study == null || everybody == null) {
             throw new ServiceUnavailableException(1L);
         }
-        return new People(study.source.name(), study.source.unit, study.source.columns, study.x, study.t, study.e, study.source.causes, study.cause, study.test, study.train.length);
+        return new People(study.source.name(), study.source.unit, study.source.columns, study.x, study.t, study.e, study.source.causes, study.cause, study.test, study.train.length, everybody);
     }
 
     /** The code that the page shows. */

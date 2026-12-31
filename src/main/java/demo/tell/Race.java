@@ -43,7 +43,11 @@ public class Race {
     public record Status(boolean ready, String problem, String device, String study, boolean racing) {
     }
 
-    public record Turn(String type, int method, double progress, double concordance, double brier, double learnMillis) {
+    public record Turn(String type, int method, double progress, double concordance, double brier, double surprise, float[] wrong, double learnMillis) {
+    }
+
+    /** How wrong somebody is who says the same of everybody. */
+    public record Everybody(double[] times, float[] wrong, double brier, double surprise) {
     }
 
     /** @param concordance for each cause */
@@ -65,6 +69,7 @@ public class Race {
     private volatile CauseTurn lastCauses;
     private volatile Status status = new Status(false, "", "", "", false);
     private volatile Study study;
+    private volatile Everybody everybody;
     private volatile Study.Source wanted = Study.Source.SUPPORT;
     private volatile int shown = Method.Kind.DEEP_HIT.ordinal();
     private volatile boolean go;
@@ -105,7 +110,11 @@ public class Race {
                 Study.Source source = wanted;
                 status = new Status(false, "", device, source.name(), false);
                 tell(status);
+                everybody = null;
                 study = Study.load(source, 0);
+                int[] test = study.test;
+                Scores.Score same = Scores.of(Scores.sameForAll(study.times(study.train), study.events(study.train), test.length), study.times(test), study.events(test));
+                everybody = new Everybody(same.times(), same.wrong(), same.brier(), same.surprise());
                 fresh();
                 for (Method method : methods) { // compiles everything for the GPU; later turns replay it
                     method.learn();
@@ -223,7 +232,7 @@ public class Race {
         Curves curves = method.curves(study.features(study.test), TIMES);
         Scores.Score score = Scores.of(curves, study.times(study.test), study.events(study.test));
         int number = method.kind.ordinal();
-        return last[number] = new Turn("turn", number, progress, score.concordance(), score.brier(), millis);
+        return last[number] = new Turn("turn", number, progress, score.concordance(), score.brier(), score.surprise(), score.wrong(), millis);
     }
 
     /** Orders everybody by how long the chosen method expects them to live. */
@@ -323,6 +332,11 @@ public class Race {
 
     Study study() {
         return study;
+    }
+
+    /** Null while a study is loading. */
+    Everybody everybody() {
+        return everybody;
     }
 
     Status status() {

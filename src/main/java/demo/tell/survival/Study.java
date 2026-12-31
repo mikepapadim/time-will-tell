@@ -53,7 +53,12 @@ public final class Study {
         FLCHAIN("https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/cc03c29690889dbe83089f5206e2422db8c3f71f/csv/survival/flchain.csv",
                 "a96bcc58addb4c127e5012c5974aec8c7daf66123ddb104f309a78f158daa563", "days", 4096, 1024, 20, List.of(),
                 List.of(Column.number("Age", "years"), new Column("Sex", "", List.of("male", "female")), Column.number("Light chain kappa", ""),
-                        Column.number("Light chain lambda", ""), Column.number("Creatinine", "mg/dl"), Column.flag("MGUS")));
+                        Column.number("Light chain lambda", ""), Column.number("Creatinine", "mg/dl"), Column.flag("MGUS"))),
+        GBSG("gbsg/gbsg_cancer_train_test.h5", "bd455f4395322a8b23040c15cedbef00ad51a447d02c95f1f1d686a6b196484b", "months", 1536, 256, 20,
+                List.of(new Part(1546, 2144, 53664, 47480), new Part(686, 59848, 83848, 81104)),
+                List.of(Column.flag("Hormone therapy"), new Column("Tumour", "", List.of("up to 20 mm", "21 to 50 mm", "over 50 mm")), Column.flag("After menopause"),
+                        Column.number("Age", "years"), Column.number("Lymph nodes with cancer", ""), Column.number("Progesterone receptor", "fmol/l"),
+                        Column.number("Estrogen receptor", "fmol/l")));
 
         private static final String FROM = "https://raw.githubusercontent.com/jaredleekatzman/DeepSurv/master/experiments/data/";
         final String url;
