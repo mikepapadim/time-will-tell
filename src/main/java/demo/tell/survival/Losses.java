@@ -65,5 +65,15 @@ final class Losses {
     static Tensor coxCc(Tensor died, Tensor other) {
         return other.sub(died).softplus().mean();
     }
+
+    /** DeepHit with several causes: a column for each cause in each piece of time. @param possible 1 for all that can be true of somebody @param until 1 for the cause of somebody, up to when it was */
+    static Tensor causes(Tensor said, Tensor possible, Tensor until, Tensor pairs) {
+        Tensor chance = Tensor.cat(1, said, Tensor.zeros(said.dim(0), 1)).softmax();
+        Tensor likely = chance.mul(possible).sum(1, true).add(LITTLE).log().mean().neg();
+        Tensor others = until.matmul(chance, false, true); // row: the time and the cause of the one, column: the chance of the other
+        Tensor lead = chance.mul(until).sum(1, true).sub(others);
+        Tensor ranking = pairs.mul(lead.mul(-1 / 0.1f).exp()).mean();
+        return likely.mul(0.2f).add(ranking.mul(0.8f));
+    }
     // end::losses[]
 }

@@ -22,6 +22,13 @@ def read(study, directory):
     return x.astype("float32"), t.astype("float32"), e.astype("int32")
 
 
+def causes(directory):
+    """What the people of FLCHAIN died from: 1 heart and circulation, 2 cancer, 3 something else, 0 alive."""
+    d = pd.read_csv(Path(directory) / FILES["flchain"])
+    d = d[d.creatinine.notna()]
+    return np.where(d.death == 0, 0, d.chapter.map({"Circulatory": 1, "Neoplasms": 2}).fillna(3)).astype("int64")
+
+
 def shuffled(n, seed):
     """The same shuffle as Study.shuffled in Java."""
     order, state, mask = list(range(n)), seed, (1 << 64) - 1

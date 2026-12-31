@@ -64,6 +64,8 @@ public final class Study {
         public final int epochs;
         final List<Part> parts;
         public final List<Column> columns;
+        /** What people died from, if the study says so. */
+        public final List<String> causes;
 
         Source(String file, String sha256, String unit, int training, int validation, int epochs, List<Part> parts, List<Column> columns) {
             this.url = file.startsWith("https:") ? file : FROM + file;
@@ -74,6 +76,7 @@ public final class Study {
             this.epochs = epochs;
             this.parts = parts;
             this.columns = columns;
+            causes = url.endsWith("flchain.csv") ? List.of("heart and circulation", "cancer", "something else") : List.of();
         }
     }
 
@@ -83,6 +86,8 @@ public final class Study {
     public final float[] x;
     public final float[] t;
     public final int[] e;
+    /** The number of the cause, beginning with 1, or 0 if nobody knows. */
+    public final int[] cause;
     /** Who the networks learn from, and who they are tested with. */
     public final int[] train;
     public final int[] validation;
@@ -92,11 +97,12 @@ public final class Study {
     private final double[] mean;
     private final double[] deviation;
 
-    private Study(Source source, float[] x, float[] t, int[] e, long seed) {
+    private Study(Source source, float[] x, float[] t, int[] e, int[] cause, long seed) {
         this.source = source;
         this.x = x;
         this.t = t;
         this.e = e;
+        this.cause = cause;
         people = t.length;
         int[] order = shuffled(people, seed);
         train = Arrays.copyOf(order, source.training);
@@ -138,7 +144,7 @@ public final class Study {
             file.slice(part.e, 4 * part.rows).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(e, row, part.rows);
             row += part.rows;
         }
-        return new Study(source, x, t, e, seed);
+        return new Study(source, x, t, e, new int[people], seed);
     }
 
     /** Those whose creatinine was measured, as in pycox. The year, and the FLC group that follows from kappa and lambda, are left out. */
@@ -149,14 +155,16 @@ public final class Study {
         var x = new float[rows.size() * columns];
         var t = new float[rows.size()];
         var e = new int[rows.size()];
+        var cause = new int[rows.size()];
         for (int i = 0; i < t.length; i++) {
             String[] row = rows.get(i);
             float[] person = { Float.parseFloat(row[1]), row[2].equals("F") ? 1 : 0, Float.parseFloat(row[4]), Float.parseFloat(row[5]), Float.parseFloat(row[7]), Float.parseFloat(row[8]) };
             System.arraycopy(person, 0, x, i * columns, columns);
             t[i] = Float.parseFloat(row[9]);
             e[i] = Integer.parseInt(row[10]);
+            cause[i] = e[i] == 0 ? 0 : row[11].equals("Circulatory") ? 1 : row[11].equals("Neoplasms") ? 2 : 3;
         }
-        return new Study(source, x, t, e, seed);
+        return new Study(source, x, t, e, cause, seed);
     }
 
     /** Downloaded once, and checked each time. */
@@ -238,6 +246,10 @@ public final class Study {
                 }
             }
         }
+    }
+
+    public int[] causes(int[] who) {
+        return Arrays.stream(who).map(i -> cause[i]).toArray();
     }
 
     public float[] times(int[] who) {

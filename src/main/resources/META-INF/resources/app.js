@@ -20,6 +20,9 @@ let asked = 0;
 let waiting = false;
 let changed = false;
 let isTest = null;
+let from = false; // what they died from, instead of how long
+let causeScores = null;
+const CAUSES = ['#ff8a6b', '#c69bff', '#ffd166'];
 let end = 1;
 const turns = [];
 let status = {};
@@ -99,11 +102,12 @@ function drawPeople() {
   g.fillText('expected to live longer \u2192', 0, 0);
   g.restore();
   const size = people.t.length > 4000 ? 1.5 : 2.4;
-  for (const died of [0, 1]) {
-    g.fillStyle = died ? 'rgb(255 138 107 / .75)' : 'rgb(111 143 184 / .38)';
+  const groups = from ? people.cause : people.e;
+  for (let group = 0; group <= (from ? CAUSES.length : 1); group++) {
+    g.fillStyle = group ? CAUSES[group - 1] + 'c8' : 'rgb(111 143 184 / .38)';
     g.beginPath();
     for (let i = 0; i < place.length; i++) {
-      if (people.e[i] !== died) continue;
+      if (groups[i] !== group) continue;
       const [x, y] = spot(i, w, h);
       g.moveTo(x + size, y);
       g.arc(x, y, size, 0, 7);
@@ -142,6 +146,7 @@ function drawCurves() {
     g.textAlign = at > w / 2 ? 'right' : 'left';
     g.fillText(died ? 'died' : 'last seen alive', at + (at > w / 2 ? -6 : 6), y(1) + 12);
   }
+  if (from && curves.from) { drawCauses(g, x, y, w); return; }
   const order = methods.map((_, m) => m).filter(m => m !== shown).concat(shown);
   for (const m of order) {
     g.strokeStyle = COLOURS[m];
@@ -153,6 +158,59 @@ function drawCurves() {
   }
   g.globalAlpha = 1;
   g.lineWidth = 1;
+}
+
+/** One above the other: what is left is the chance to be alive. */
+function drawCauses(g, x, y, w) {
+  const below = curves.times.map(() => 0), names = [];
+  people.causes.forEach((name, c) => {
+    g.fillStyle = CAUSES[c] + '9c';
+    g.strokeStyle = CAUSES[c];
+    g.lineWidth = 2;
+    g.beginPath();
+    curves.times.forEach((t, i) => g.lineTo(x(t), y(below[i])));
+    const top = below.map((v, i) => v + curves.from[c][i]), last = top.length - 1;
+    for (let i = last; i >= 0; i--) g.lineTo(x(curves.times[i]), y(top[i]));
+    g.fill();
+    g.beginPath();
+    curves.times.forEach((t, i) => g.lineTo(x(t), y(top[i])));
+    g.stroke();
+    names.push([`${name} ${(100 * curves.from[c][last]).toFixed(0)} %`, y((below[last] + top[last]) / 2) + 5, CAUSES[c]]);
+    top.forEach((v, i) => { below[i] = v; });
+  });
+  names.push([`alive ${(100 * (1 - below.at(-1))).toFixed(0)} %`, y((1 + below.at(-1)) / 2) + 5, '#e8edf3']);
+  for (let i = names.length - 2; i >= 0; i--) names[i][1] = Math.max(names[i][1], names[i + 1][1] + 17); // thin layers: one name below the other
+  const over = Math.max(0, names[0][1] - y(0) + 4);
+  g.textAlign = 'right';
+  g.font = '600 13px system-ui, sans-serif';
+  g.lineWidth = 4;
+  g.strokeStyle = '#141a24';
+  for (const [text, at, colour] of names) { g.fillStyle = colour; g.strokeText(text, w - 20, at - over); g.fillText(text, w - 20, at - over); }
+  g.lineWidth = 1;
+}
+
+function legend() {
+  const spot = (colour, text, hollow) => `<span><i style="${hollow ? 'background:none;border:2px solid ' : 'background:'}${colour}"></i>${text}</span>`;
+  $('legend').innerHTML = (from ? people.causes.map((name, c) => spot(CAUSES[c], 'died: ' + name)).join('') : spot(CAUSES[0], 'died then'))
+    + spot('#6f8fb8', from ? 'alive when last seen' : 'alive when last seen, so nobody knows', true) + spot('#fff', 'the one on the right', true);
+}
+
+function view(causes) {
+  from = causes && people.causes.length > 0;
+  $('views').hidden = !people.causes.length;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.view === 'from') === from));
+  causeWords();
+  legend();
+  words();
+  drawPeople();
+  drawCurves();
+}
+document.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => view(b.dataset.view === 'from'); });
+
+function causeWords() {
+  $('cause-text').hidden = !from || !causeScores;
+  if (causeScores) $('cause-text').textContent = 'One more network, DeepHit with several causes. Of two people it does not know, who dies of it first? Right in '
+    + people.causes.map((name, c) => `${(100 * causeScores[c]).toFixed(0)} % for ${name}`).join(', ') + '.';
 }
 
 function frame() {
@@ -188,7 +246,7 @@ function words() {
   if (picked < 0) return;
   $('curve-title').textContent = changed ? 'Somebody who was not in the study' : 'One patient';
   $('curve-text').textContent = changed ? 'What the networks would say. Nobody knows what would have happened.'
-    : `${people.e[picked] ? 'Died after' : 'Was alive when last seen, after'} ${span()(people.t[picked])}. ${isTest[picked] ? 'No network has learned from this one.' : 'The networks learn from this one, or could have.'}`;
+    : `${people.e[picked] ? from ? `Died of ${people.causes[people.cause[picked] - 1]} after` : 'Died after' : 'Was alive when last seen, after'} ${span()(people.t[picked])}. ${isTest[picked] ? 'No network has learned from this one.' : 'The networks learn from this one, or could have.'}`;
 }
 
 function sliders() {
@@ -263,6 +321,7 @@ async function load(name) {
   isTest = new Uint8Array(people.t.length);
   people.test.forEach(i => { isTest[i] = 1; });
   ranges.clear();
+  causeScores = null;
   place = Float32Array.from(people.t, () => .5);
   goal = null;
   curves = null;
@@ -271,6 +330,7 @@ async function load(name) {
   pick(people.test.find(i => people.e[i] && people.t[i] > end * .12 && people.t[i] < end * .3));
   send({ show: shown });
   cards();
+  view(from);
 }
 
 async function hear(news) {
@@ -278,6 +338,10 @@ async function hear(news) {
     turns[news.method] = news;
     cards();
     if (picked >= 0 && news.method === shown) ask();
+  } else if (news.type === 'causes') {
+    causeScores = news.concordance;
+    causeWords();
+    if (from) ask();
   } else if (news.type === 'person') {
     waiting = false;
     if (people && news.alive.length) { curves = news; drawCurves(); }

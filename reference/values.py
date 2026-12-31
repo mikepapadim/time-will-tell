@@ -6,7 +6,7 @@ import pandas as pd
 import torch
 import torchtuples as tt
 from pycox.evaluation import EvalSurv
-from pycox.models import BCESurv, CoxPH, DeepHitSingle, LogisticHazard, MTLR, PCHazard, PMF, loss
+from pycox.models import BCESurv, CoxPH, DeepHit, DeepHitSingle, LogisticHazard, MTLR, PCHazard, PMF, loss
 from pycox.models.data import pair_rank_mat
 from pycox.preprocessing.label_transforms import LabTransDiscreteTime, LabTransPCHazard
 
@@ -41,6 +41,13 @@ record("MTLR", lambda p: loss.nll_mtlr(p, ti, te), phi)
 record("BCE_SURV", lambda p: loss.bce_surv_loss(p, ti, te), phi)
 record("PC_HAZARD", lambda p: loss.nll_pc_hazard_loss(p, ti, te, tf), phi)
 record("DEEP_HIT", lambda p: loss.DeepHitSingleLoss(0.2, 0.1)(p, ti, te, rank), phi)
+causes = rng.integers(1, 4, n) * (events > 0)
+out["causes"] = causes.tolist()
+tc, by_cause = torch.tensor(causes).long(), phi.reshape(n, 3, m // 3)  # the same numbers, for three causes and four pieces
+out["idxOfFour"] = (idx % 4).tolist()
+t4 = torch.tensor(idx % 4)
+rank4 = torch.tensor(pair_rank_mat(idx % 4, causes)).double()
+record("CAUSES", lambda p: loss.DeepHitLoss(0.2, 0.1)(p, t4, tc, rank4), by_cause)
 g, h = phi[:, 0], phi[:, 1]
 out["durations"] = flat(rng.permutation(n))
 record("COX_PH", lambda p: loss.cox_ph_loss(p, torch.tensor(out["durations"]), te), g)
@@ -69,6 +76,7 @@ pc._check_out_features = lambda *a: None
 pc.sub = 10
 frame = pc.predict_surv_df(phi)
 curves["PC_HAZARD"] = flat(frame.values)
+curves["CAUSES"] = flat(1 - DeepHit(same).predict_cif(by_cause))  # cause, time, person
 out["curves"] = curves
 out["grid"] = flat(LogisticHazard(same, duration_index=index[:m]).interpolate(10).predict_surv_df(phi).index)
 out["gridPc"] = flat(frame.index)

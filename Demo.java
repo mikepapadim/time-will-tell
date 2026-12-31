@@ -17,6 +17,7 @@
 //SOURCES src/main/java/demo/tell/Race.java
 //SOURCES src/main/java/demo/tell/RaceSocket.java
 //SOURCES src/main/java/demo/tell/Start.java
+//SOURCES src/main/java/demo/tell/survival/Causes.java
 //SOURCES src/main/java/demo/tell/survival/Curves.java
 //SOURCES src/main/java/demo/tell/survival/Labels.java
 //SOURCES src/main/java/demo/tell/survival/Losses.java

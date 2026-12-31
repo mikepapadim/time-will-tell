@@ -77,6 +77,24 @@ class PycoxTest {
         check(kind, Method.loss(kind, said, targets), said);
     }
 
+    @Test
+    void causes() {
+        int n = pycox.get("n").asInt();
+        int m = pycox.get("m").asInt();
+        float[] phi = floats(pycox.get("phi"));
+        Tensor said = Tensor.of(phi, n, m).requiresGrad(true);
+        Tensor loss = Causes.loss(said, ints(pycox.get("idxOfFour")), ints(pycox.get("causes")), 3);
+        loss.backward();
+        double value = pycox.get("CAUSES").get("loss").asDouble();
+        assertEquals(value, loss.item(), TOLERANCE * value);
+        close(pycox.get("CAUSES").get("gradients").get(0), said.grad().toFloatArray(), "gradient of causes");
+        var curves = new float[n * m];
+        for (int c = 0; c < 3; c++) {
+            System.arraycopy(Causes.curves(phi, new double[] { 0, 1, 2, 3 }, n, 3).get(c).alive(), 0, curves, c * n * m / 3, n * m / 3);
+        }
+        close(pycox.get("curves").get("CAUSES"), curves, "curves of causes");
+    }
+
     private static float[] column(int c) {
         float[] phi = floats(pycox.get("phi"));
         int m = pycox.get("m").asInt();

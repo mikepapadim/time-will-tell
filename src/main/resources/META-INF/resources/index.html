@@ -17,13 +17,14 @@
     <h2 id="people-title">People</h2>
     <p class="dim" id="people-text">Each dot is a real patient of a study.</p>
     <div class="plot"><canvas id="people" aria-label="Every patient as a dot: how long they lived, and how long the chosen network expects"></canvas></div>
-    <p class="legend"><span><i class="died"></i>died then</span><span><i class="alive"></i>alive when last seen, so nobody knows</span><span><i class="picked"></i>the one on the right</span></p>
+    <p class="legend" id="legend"><span><i class="died"></i>died then</span><span><i class="alive"></i>alive when last seen, so nobody knows</span><span><i class="picked"></i>the one on the right</span></p>
   </section>
   <section class="panel">
-    <h2 id="curve-title">One patient</h2>
+    <div class="head"><h2 id="curve-title">One patient</h2><div class="views" id="views" hidden><button data-view="long" aria-pressed="true">How long</button><button data-view="from" aria-pressed="false">What from</button></div></div>
     <p class="dim" id="curve-text">Click a dot, then change what was known at the start.</p>
     <div class="plot"><canvas id="curves" aria-label="The chance to be alive over time, a line for each network"></canvas></div>
     <div id="sliders"></div>
+    <p class="dim" id="cause-text" hidden></p>
   </section>
   <section id="methods" aria-label="The nine networks"></section>
   <div class="code" id="panel" hidden>

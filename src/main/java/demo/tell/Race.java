@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import ai.beestream.jitnn.Backend;
 import ai.beestream.jitnn.JitnnRuntime;
+import demo.tell.survival.Causes;
 import demo.tell.survival.Curves;
 import demo.tell.survival.Method;
 import demo.tell.survival.Scores;
@@ -45,7 +46,12 @@ public class Race {
     public record Turn(String type, int method, double progress, double concordance, double brier, double learnMillis) {
     }
 
-    public record Person(String type, int number, double[] times, float[][] alive) {
+    /** @param concordance for each cause */
+    public record CauseTurn(String type, double progress, double[] concordance) {
+    }
+
+    /** @param from for each cause, the chance to have died from it; null if the study does not know the causes */
+    public record Person(String type, int number, double[] times, float[][] alive, float[][] from) {
     }
 
     private record Question(int number, float[] person) {
@@ -54,6 +60,9 @@ public class Race {
     private final Map<Page, Question> questions = new ConcurrentHashMap<>();
     private final List<Page> pages = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Method> methods = new ArrayList<>();
+    /** Null if the study does not know the causes. */
+    private Causes causes;
+    private volatile CauseTurn lastCauses;
     private volatile Status status = new Status(false, "", "", "", false);
     private volatile Study study;
     private volatile Study.Source wanted = Study.Source.SUPPORT;
@@ -102,6 +111,10 @@ public class Race {
                     method.learn();
                     look(method, 0);
                 }
+                if (causes != null) {
+                    causes.learn();
+                    look(0);
+                }
                 people(new float[study.source.columns.size()]);
                 fresh();
                 begin();
@@ -125,15 +138,25 @@ public class Race {
             answer();
             Thread.sleep(5);
         }
+        close();
+    }
+
+    private void close() {
         methods.forEach(Method::close);
+        methods.clear();
+        if (causes != null) {
+            causes.close();
+            causes = null;
+        }
     }
 
     private void fresh() {
-        methods.forEach(Method::close);
-        methods.clear();
+        close();
         for (Method.Kind kind : Method.Kind.values()) {
             methods.add(new Method(kind, study, seed));
         }
+        causes = study.source.causes.isEmpty() ? null : new Causes(study, seed);
+        lastCauses = null;
         seed++;
         last = new Turn[methods.size()];
     }
@@ -142,12 +165,16 @@ public class Race {
         for (Method method : methods) {
             tell(look(method, 0));
         }
+        if (causes != null) {
+            tell(look(0));
+        }
         places();
     }
 
     private void race() {
         int epochs = study.source.epochs;
         int racing = methods.size();
+        int looks = 0; // of the network with the causes
         var done = new int[racing];
         while (racing > 0 && open && !go && study.source == wanted) {
             for (int m = 0; m < methods.size(); m++) {
@@ -172,7 +199,19 @@ public class Race {
                 }
                 answer();
             }
+            if (causes != null && looks < Causes.EPOCHS) {
+                boolean end = false;
+                for (int batches = BATCHES; batches > 0 && !end; batches--) {
+                    end = causes.learnSome();
+                }
+                looks += end ? 1 : 0;
+                tell(look((looks + (end ? 0 : causes.seen())) / Causes.EPOCHS));
+            }
         }
+    }
+
+    private CauseTurn look(double progress) {
+        return lastCauses = new CauseTurn("causes", progress, causes.concordance(study.test));
     }
 
     private Turn look(Method method, double progress) {
@@ -216,7 +255,7 @@ public class Race {
             Question question = questions.remove(page);
             if (question != null && question.person.length == study.source.columns.size()) {
                 Person person = people(question.person);
-                page.hear(new Person("person", question.number, person.times, person.alive));
+                page.hear(new Person("person", question.number, person.times, person.alive, person.from));
             }
         }
     }
@@ -235,7 +274,7 @@ public class Race {
         for (Method method : methods) {
             alive[method.kind.ordinal()] = method.curves(features, TIMES).at(times);
         }
-        return new Person("person", 0, times, alive);
+        return new Person("person", 0, times, alive, causes == null ? null : causes.chances(features, times));
     }
 
     private void tell(Object news) {
@@ -253,6 +292,9 @@ public class Race {
             if (turn != null) {
                 page.hear(turn);
             }
+        }
+        if (lastCauses != null) {
+            page.hear(lastCauses);
         }
         moved = true;
     }

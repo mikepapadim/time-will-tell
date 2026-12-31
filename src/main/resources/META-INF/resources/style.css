@@ -10,6 +10,7 @@ h1 { margin: 0; font-size: 30px; letter-spacing: -.01em; } header p { margin: 0;
 h2 { margin: 0; font-size: 18px; } .dim { margin: 0 0 8px; color: var(--dim); font-size: 14px; }
 main { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
 .panel { padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.head { display: flex; justify-content: space-between; align-items: center; } .views { display: flex; gap: 6px; } .views button { font-size: 14px; padding: 2px 10px; } #cause-text { margin: 12px 0 0; }
 .plot { position: relative; } .plot canvas { display: block; width: 100%; }
 #people { height: 440px; cursor: crosshair; } #curves { height: 270px; }
 .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 6px 0 0; font-size: 14px; color: var(--dim); }
