@@ -1,4 +1,4 @@
-"""Trains each method of pycox on five splits: train.py DATA STUDY EPOCHS METHOD... prints one line of JSON for each network."""
+"""Trains each method of pycox 25 times: train.py DATA STUDY EPOCHS METHOD... prints one line of JSON for each network."""
 import json, sys, time
 
 import numpy as np
@@ -19,9 +19,10 @@ KINDS = {"LOGISTIC_HAZARD": models.LogisticHazard, "PMF": models.PMF, "MTLR": mo
 x, t, e = common.read(study, directory)
 for name in names:
     kind = KINDS[name]
-    for seed in range(5):
-        np.random.seed(seed)
-        torch.manual_seed(seed)
+    for run in range(25):  # five splits, and five networks for each; the first five runs have another split each
+        seed = run % 5
+        np.random.seed(run)
+        torch.manual_seed(run)
         train, val, test = common.split(study, x, t, seed)
         z = common.features(study, x, train)
         look = val if part == "val" else test
@@ -50,5 +51,5 @@ for name in names:
         curves = (model if name.startswith("COX") or name == "PC_HAZARD" else model.interpolate(10)).predict_surv_df(z[look])
         ev = EvalSurv(curves, t[look], e[look], censor_surv="km")
         grid = np.linspace(t[look].min(), t[look].max(), 101)
-        print(json.dumps({"study": study, "method": name, "seed": seed, "epochs": epochs, "part": part, "concordance": ev.concordance_td(),
+        print(json.dumps({"study": study, "method": name, "seed": run, "epochs": epochs, "part": part, "concordance": ev.concordance_td(),
                           "brier": ev.integrated_brier_score(grid), "seconds": round(seconds, 2)}), flush=True)
