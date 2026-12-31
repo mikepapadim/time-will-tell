@@ -57,15 +57,15 @@ Of two patients whom a network has not seen, how often does it know who dies fir
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Cox (`CoxPH`) | 61.3 % | 61.4 % | 63.8 % | 63.8 % | 80.5 % | 80.5 % | 67.6 % | 67.5 % |
 | Cox, case and control (`CoxCC`) | 61.1 % | 61.2 % | 63.8 % | 63.7 % | 80.4 % | 80.5 % | 67.7 % | 67.5 % |
-| Cox with time (`CoxTime`) | 61.7 % | 61.7 % | 66.2 % | 66.1 % | 80.4 % | 80.4 % | 68.1 % | 67.8 % |
-| Logistic hazard (`LogisticHazard`) | 62.8 % | 62.7 % | 65.5 % | 65.2 % | 80.1 % | 80.1 % | 67.4 % | 67.5 % |
-| Constant pieces (`PCHazard`) | 62.9 % | 62.8 % | 65.5 % | 65.0 % | 79.7 % | 79.7 % | 67.3 % | 67.3 % |
-| Chances (`PMF`) | 62.9 % | 62.8 % | 65.6 % | 65.3 % | 80.0 % | 80.0 % | 67.3 % | 67.5 % |
-| Many regressions (`MTLR`) | 62.1 % | 62.1 % | 65.3 % | 65.4 % | 79.4 % | 79.6 % | 67.1 % | 67.0 % |
-| DeepHit (`DeepHitSingle`) | 63.4 % | 63.6 % | 66.6 % | 66.5 % | 80.3 % | 80.3 % | 66.9 % | 66.6 % |
-| Yes or no (`BCESurv`) | 62.5 % | 62.4 % | 65.2 % | 65.5 % | 79.7 % | 79.8 % | 67.2 % | 67.3 % |
+| Cox with time (`CoxTime`) | 61.7 % | 61.7 % | 66.2 % | 66.0 % | 80.4 % | 80.4 % | 68.1 % | 67.8 % |
+| Logistic hazard (`LogisticHazard`) | 62.8 % | 62.7 % | 65.5 % | 65.5 % | 80.1 % | 80.1 % | 67.4 % | 67.5 % |
+| Constant pieces (`PCHazard`) | 62.9 % | 62.8 % | 65.5 % | 65.2 % | 79.7 % | 79.7 % | 67.3 % | 67.3 % |
+| Chances (`PMF`) | 62.9 % | 62.8 % | 65.6 % | 65.4 % | 80.0 % | 80.0 % | 67.3 % | 67.5 % |
+| Many regressions (`MTLR`) | 62.1 % | 62.1 % | 65.3 % | 65.7 % | 79.4 % | 79.6 % | 67.1 % | 67.0 % |
+| DeepHit (`DeepHitSingle`) | 63.4 % | 63.6 % | 66.6 % | 66.2 % | 80.3 % | 80.3 % | 66.9 % | 66.6 % |
+| Yes or no (`BCESurv`) | 62.5 % | 62.4 % | 65.2 % | 65.1 % | 79.7 % | 79.8 % | 67.2 % | 67.3 % |
 
-This is the time-dependent concordance, the mean of 25 trainings: five splits of the patients, and five networks for each. No method is more than 0.5 points away from pycox. The networks learn 10 times from everybody for SUPPORT, and 20 times for the others; nobody tuned them. All were trained on the GPU here, but METABRIC with jitNN on the CPU. With only five trainings, the means of the two libraries were up to 1.2 points apart, which is chance.
+This is the time-dependent concordance, the mean of 25 trainings: five splits of the patients, and five networks for each. No method is more than 0.4 points away from pycox. The networks learn 10 times from everybody for SUPPORT, and 20 times for the others; nobody tuned them. All were trained on the GPU here. With only five trainings, the means of the two libraries were up to 1.2 points apart in one of our runs, which is chance.
 
 **What from?** For DeepHit with several causes (`DeepHit`) on FLCHAIN, also the means of 25 trainings, on the GPU, with 10 looks at everybody:
 
